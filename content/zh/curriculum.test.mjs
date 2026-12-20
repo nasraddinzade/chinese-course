@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pinyinIssues } from '../../probes/content/check.mjs';
 
 const plan = JSON.parse(fs.readFileSync(new URL('./curriculum.json', import.meta.url), 'utf8'));
 const days = plan.lessons.flatMap((l) => l.days);
@@ -36,6 +37,21 @@ test('грамматика: ссылки сходятся, у каждой ко�
   assert.deepEqual(new Set(days.flatMap((d) => d.grammar)), ids);
   for (const g of plan.grammar) { assert.match(g.example, /\p{Script=Han}/u, g.id); assert.ok(g.official.length, g.id); }
   assert.ok(plan.deferred.every((d) => d.why), 'отложено без причины');
+});
+test('живая речь: у каждого урока цель, три настоящих ответа, заминка, фраза-спасение и надписи', () => {
+  for (const l of plan.lessons) {
+    const r = l.real; assert.ok(r, `урок ${l.n}`);
+    assert.ok(r.can && r.twist, `урок ${l.n}`); assert.equal(r.hear.length, 3, `урок ${l.n}`); assert.ok(r.screen.length >= 3, `урок ${l.n}`);
+    for (const x of [...r.hear, r.save, ...r.screen]) { assert.match(x.text, /\p{Script=Han}/u, `урок ${l.n}: ${x.text}`); assert.ok(x.py && x.ru, `урок ${l.n}: ${x.text}`); }
+  }
+});
+test('пиньинь живых фраз и надписей без ошибок', () => {
+  const list = plan.lessons.flatMap((l) => [...l.real.hear, l.real.save, ...l.real.screen].map((x) => ({ where: `урок ${l.n}`, text: x.text, py: x.py })));
+  assert.deepEqual(pinyinIssues(list).filter((i) => i.level === 'error').map((i) => `${i.where}: ${i.what}`), []);
+});
+test('нужное с первых дней стоит рано', () => {
+  const at = (w) => Number(plan.lessons.find((l) => l.days.some((d) => d.words.some((x) => x.w === w))).n);
+  for (const [w, max] of [['几', 2], ['要', 2], ['谢谢', 2], ['电话', 7]]) assert.ok(at(w) <= max, `${w}: урок ${at(w)}`);
 });
 test('урок опирается только на более ранние', () => { for (const l of plan.lessons) assert.ok(l.reliesOn.every((x) => x < l.n), `урок ${l.n}`); });
 test('все бытовые темы из задания есть', () => {

@@ -7,9 +7,14 @@ let level = 0;
 for (const l of p.lessons) {
   if (l.hsk !== level) { level = l.hsk; out.push('', `## HSK ${level}`); }
   out.push('', `### ${l.n}. ${l.title}`, '', `Тема: ${l.topic}.${l.reliesOn.length ? ` Опирается на уроки: ${l.reliesOn.join(', ')}.` : ''}`);
+  if (l.real) out.push('', `**Сможете:** ${l.real.can}`);
   for (const d of l.days) {
     out.push('', `**День ${d.id.split('.')[1]}. ${d.title}${/[?!.]$/.test(d.title) ? '' : '.'}** ${d.scene}`, '', `- Слова (${d.words.length}): ${d.words.map((w) => w.w).join(' ')}`);
     if (d.grammar.length) out.push(`- Грамматика: ${d.grammar.map((i) => `${g.get(i).pattern} (${g.get(i).ru})`).join('; ')}`);
+  }
+  if (l.real) {
+    const q = (h) => `${h.text} (${h.py}) ${h.ru}`;
+    out.push('', '**Что вам скажут на самом деле:**', '', ...l.real.hear.map((h) => `- ${h.who}: ${q(h)}`), '', `**Что пойдёт не так:** ${l.real.twist}`, '', `**Фраза-спасение:** ${q(l.real.save)}`, '', `**Надписи:** ${l.real.screen.map((s) => `${s.text} (${s.ru}, ${s.where})`).join('; ')}`);
   }
   if (l.everyday.length) out.push('', `Бытовое: ${l.everyday.map((e) => `${e.w} ${e.ru}`).join(', ')}`);
 }

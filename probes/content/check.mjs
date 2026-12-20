@@ -82,6 +82,28 @@ export function segment(text, has) {
   return out;
 }
 
+/** Только пиньинь: список { where, text, py } против двух словарей. Нужен там, где нет целого урока. */
+export function pinyinIssues(list, second = byPypinyin) {
+  const b2 = second(list.map((p) => p.text)), out = [];
+  if (!b2) return [{ level: 'error', where: 'пиньинь', what: 'pypinyin недоступен: второй проверки не было' }];
+  list.forEach((p, i) => {
+    // Латиница внутри фразы (bug, HR, APP) в пиньине повторяется как есть и не проверяется.
+    const latin = new Set((p.text.match(/[A-Za-z]+/g) || []).map((x) => x.toLowerCase()));
+    const me = syllables(String(p.py).split(/\s+/).filter((w) => !latin.has(w.replace(/[^A-Za-z]/g, '').toLowerCase()) || /[^\x00-\x7F]/.test(w)).join(' '));
+    if (!me) return out.push({ level: 'error', where: p.where, what: `«${p.text}»: пиньинь не разбирается: ${p.py}` });
+    const mine = mergeEr(p.text, me), a = byPro(p.text), b = b2[i];
+    if (mine.length !== a.length) return out.push({ level: 'error', where: p.where, what: `«${p.text}»: слогов ${mine.length}, нужно ${a.length}: ${p.py}` });
+    mine.forEach((s, k) => {
+      if (s === a[k] || s === b[k]) return;
+      const soft = s.slice(0, -1) === a[k].slice(0, -1) && (s.endsWith('5') || a[k].endsWith('5'));
+      // У иероглифа есть такое чтение (得 děi, 着 zháo, 教 jiāo): словарь по соседям не угадал, это спор, а не ошибка.
+      const ch = [...han(p.text)].filter((c, n, h) => !(c === '儿' && n && s.includes('r')))[k], can = pinyin(ch || '', { multiple: true, type: 'array', toneType: 'num' }).map((x) => x.replace(/0$/, '5').replace(/v/g, 'ü'));
+      out.push({ level: soft || can.includes(s.replace(/r(\d)$/, '$1')) ? 'review' : 'error', where: p.where, text: p.text, k, ch, got: s, dict: [...new Set([a[k], b[k]])], what: `«${p.text}», слог ${k + 1}: ${s}, словари ${a[k]} и ${b[k]}` });
+    });
+  });
+  return out;
+}
+
 export function checkLesson(l, { hsk, spec, second = byPypinyin }) {
   const issues = [], add = (level, where, what) => issues.push({ level, where, what });
   const stat = {};

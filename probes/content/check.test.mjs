@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkLesson, syllables, byPypinyin, segment } from './check.mjs';
+import { checkLesson, syllables, byPypinyin, segment, pinyinIssues } from './check.mjs';
 import fs from 'node:fs';
 import { classify, cleanEnv, parseJson, systemFile } from './claude.mjs';
 import { forms, parseCsv } from './hsk.mjs';
@@ -43,6 +43,13 @@ test('официальное чтение снимает спор о нейтр�
   assert.ok(say('多少', 'duǒshao').some((x) => x.level === 'error'));
 });
 test('европейская пунктуация в реплике', () => caught((l) => { l.dialogue[0].text = '你想喝茶吗?'; }, /пунктуация/, 'review'));
+test('живая речь: верное чтение многозначного иероглифа — спор, чужое — ошибка', () => {
+  const lv = (text, py) => pinyinIssues([{ where: 'x', text, py }]).map((i) => i.level);
+  assert.deepEqual(lv('我找不着你', 'wǒ zhǎo bu zháo nǐ').filter((l) => l === 'error'), []);
+  assert.deepEqual(lv('我教你中文', 'wǒ jiāo nǐ Zhōngwén').filter((l) => l === 'error'), []);
+  assert.deepEqual(lv('把这个bug修了', 'bǎ zhège bug xiū le'), []);
+  assert.ok(lv('我教你中文', 'wǒ jiāng nǐ Zhōngwén').includes('error'));
+});
 test('разбор слитного пиньиня', () => {
   assert.deepEqual(syllables('kāfēi'), ['ka1', 'fei1']);
   assert.deepEqual(syllables('xiànzài'), ['xian4', 'zai4']);
