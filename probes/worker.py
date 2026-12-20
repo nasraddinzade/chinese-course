@@ -1,0 +1,149 @@
+"""Долгоживущий процесс анализа для страниц проб: JSON-строка на вход, JSON-строка на выход.
+
+Команды: asr (все серверные распознаватели по очереди), tone (контур и оценка тонов), stats (голос ученика).
+Модели загружаются один раз; время загрузки в задержку не входит.
+"""
+
+import json
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE / "common"), str(HERE / "tones")]
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
+
+import numpy as np  # noqa: E402
+import soundfile as sf  # noqa: E402
+from asr import DATA, FunAsrNano, SenseVoice, Zipformer  # noqa: E402
+from pinyin import align, hanzi_to_syls, same_base  # noqa: E402
+from tonelib import ToneJudge, contour, distance, features, pitch, speaker_stats, to_mono16, transfer_bounds, trim  # noqa: E402
+
+REC = DATA / "probes" / "recordings"
+REF = DATA / "probes" / "ref"
+models, failed = {}, {}
+judge = None
+ref_index = {}
+ref_f0 = {}
+
+
+def load(path):
+    x, sr = sf.read(path, dtype="float64")
+    return to_mono16(x, sr)
+
+
+def warm():
+    silence = np.zeros(16000, dtype=np.float32)
+    for cls in (SenseVoice, Zipformer, FunAsrNano):
+        try:
+            m = cls()
+            m(silence)
+            models[cls.name] = m
+        except Exception as e:  # страница покажет, какой модели нет, а не упадёт целиком
+            failed[cls.name] = repr(e)[:200]
+
+
+def ref(key):
+    if not ref_index:
+        ref_index.update(json.loads((REF / "index.json").read_text(encoding="utf-8")))
+    r = ref_index[key]
+    if key not in ref_f0:
+        x = load(REF / r["file"])
+        ref_f0[key] = (x, *pitch(x))
+    return r, ref_f0[key]
+
+
+def do_asr(q):
+    x = load(q["path"]).astype(np.float32)
+    want = [s for s in q["pinyin"].split()]
+    out = []
+    for name in ("sensevoice", "zipformer", "funasr-nano"):
+        if name not in models:
+            out.append({"id": name, "error": failed.get(name, "не загружена")})
+            continue
+        t = time.perf_counter()
+        text = models[name](x)
+        out.append({"id": name, "title": models[name].title, "text": text, "ms": round((time.perf_counter() - t) * 1000)})
+    out.append({"id": "vosk", "text": q.get("vosk", "")})
+    for o in out:
+        if "error" not in o:
+            got = hanzi_to_syls(o["text"])
+            o["ok"] = [False] * len(want)
+            for i, j in align(want, got, same_base):
+                if i is not None and j is not None and same_base(want[i], got[j]) == 0:
+                    o["ok"][i] = True
+            o["extra"] = max(0, len(got) - len(want))
+    return {"seconds": round(len(x) / 16000, 2), "results": out}
+
+
+def speaker(session):
+    """Середина и размах голоса ученика по всем его записям тонов."""
+    f0 = []
+    for p in sorted((REC / session).glob("*.wav"))[-60:]:
+        f0.append(pitch(trim(load(p)))[1])
+    s = speaker_stats(f0)
+    return s, len(f0)
+
+
+def where(i, n):
+    return "single" if n == 1 else "first" if i == 0 else "last" if i == n - 1 else "first"
+
+
+def do_tone(q):
+    global judge
+    if judge is None:
+        judge = ToneJudge(json.loads((DATA / "probes" / "tones" / "judge.json").read_text(encoding="utf-8")))
+    thr = json.loads((DATA / "probes" / "tones" / "summary.json").read_text(encoding="utf-8"))["thresholds"]
+    r, (rx, rt, rf) = ref(q["ref"])
+    x = trim(load(q["path"]))
+    if len(x) < 16000 * 0.15 or np.abs(x).max() < 0.01:
+        return {"error": "Почти тишина: запись слишком тихая или короткая."}
+    t, f = pitch(x)
+    if (f > 0).sum() < 8:
+        return {"error": "Голос не найден: скажите чуть громче и ближе к микрофону."}
+    me, n = speaker(q["session"]) if q.get("session") else (None, 0)
+    st = me or speaker_stats([f])
+    if st is None:
+        return {"error": "Слишком мало голоса для анализа."}
+    rs = r["stats"]
+    n_syl = len(r["syl"])
+    if n_syl == 1:
+        spans = [(0.0, len(x) / 16000)]
+    else:
+        spans = transfer_bounds(rx, x, r["bounds"])
+    syls = []
+    for i, (s, (a, b)) in enumerate(zip(r["syl"], spans)):
+        c = contour(t, f, st, a, b)
+        rc = contour(rt, rf, rs, *r["bounds"][i])
+        item = {"syl": s, "span": [round(a, 3), round(b, 3)], "want": int(s[-1])}
+        if c is None or rc is None:
+            item["error"] = "слог не расслышан"
+        else:
+            p = judge.proba(features(c), where(i, n_syl))
+            best = max(p, key=p.get)
+            item.update(heard=best, p=round(p.get(item["want"], 0), 3), proba={str(k): round(v, 3) for k, v in p.items()}, dist=round(distance(c, rc), 3),
+                        me=[round(float(v), 3) for v in c], ref=[round(float(v), 3) for v in rc])
+            item["verdict"] = "ok" if item["p"] >= thr["p"] else "wrong" if p[best] >= thr["sure"] else "unsure"
+        syls.append(item)
+
+    def line(tt, ff, s):
+        return [[round(float(a), 3), round(float((12 * np.log2(v) - s["mid"]) / s["range"]), 3)] for a, v in zip(tt, ff) if v > 0]
+
+    return {"syls": syls, "calibrated": n >= 4, "recordings": n, "me_line": line(t, f, st), "ref_line": line(rt, rf, rs), "ref_bounds": r["bounds"],
+            "me_len": round(len(x) / 16000, 3), "ref_len": round(len(rx) / 16000, 3)}
+
+
+t0 = time.perf_counter()
+if "--no-asr" not in sys.argv:
+    warm()
+print(json.dumps({"ready": True, "models": list(models), "failed": failed, "load_s": round(time.perf_counter() - t0, 1)}, ensure_ascii=False), flush=True)
+for raw in sys.stdin:
+    if not raw.strip():
+        continue
+    q = json.loads(raw)
+    try:
+        res = {"asr": do_asr, "tone": do_tone}[q["cmd"]](q)
+    except Exception as e:
+        res = {"error": f"{type(e).__name__}: {e}"[:300]}
+    print(json.dumps({"id": q["id"], **res}, ensure_ascii=False), flush=True)

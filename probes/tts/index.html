@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Озвучка вслепую</title>
+<link rel="stylesheet" href="/web/probe.css">
+<style>
+  .clip { display: grid; grid-template-columns: 3rem 8.5rem 1fr; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .letter { font-size: 1.4rem; font-weight: 600; }
+  .score button { min-width: 2.6rem; padding: 6px 0; }
+  .dots { display: flex; flex-wrap: wrap; gap: 5px; } .dots button { width: 2rem; padding: 2px 0; font-size: .8rem; } .dots .done { background: #e3efe9; } .dots .cur { border: 2px solid var(--accent); }
+</style>
+<main>
+  <p class="small"><a href="/">← Пробы</a></p>
+  <h1>Озвучка вслепую</h1>
+  <p class="soft">У каждой фразы буквы перемешаны заново: «А» здесь и «А» в следующей фразе могут быть разными моделями. Оценивайте, насколько голос живой, чёткий и приятный для ежедневных занятий. Правильность чтения проверяет программа, вам её угадывать не нужно.</p>
+  <div id="app" aria-live="polite">Загрузка…</div>
+</main>
+<script type="module">
+import { api, esc, pinyin, play } from '/web/audio.js';
+const app = document.getElementById('app');
+const man = await fetch('/blind/manifest.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+let st = await api('/api/votes'), key = null, at = 0, playing = '';
+if (!man) app.innerHTML = '<div class="msg err">Образцы ещё не собраны: запустите probes/tts/build_page.py.</div>';
+else { if (st.revealed) key = await api('/api/tts/key'); at = Math.max(0, man.phrases.findIndex((p) => !full(p))); draw(); }
+
+function full(p) { return p.clips.every((c) => st.votes[c]); }
+async function hear(c) { playing = c; draw(); const how = await play(`/blind/${c}.wav`); if (playing === c) { playing = ''; draw(); } if (how === 'error') app.insertAdjacentHTML('afterbegin', '<div class="msg err">Не удалось проиграть образец.</div>'); }
+async function vote(c, score) {
+  const r = await api('/api/votes', { method: 'POST', body: JSON.stringify({ clip: c, score }) });
+  if (r.error) { app.insertAdjacentHTML('afterbegin', `<div class="msg err">Оценка не сохранилась: ${esc(r.error)}</div>`); return; }
+  st = r; draw();
+}
+function results() {
+  const by = {};
+  for (const [c, v] of Object.entries(st.votes)) { const m = key[c]; if (m) (by[m] ||= []).push(v.score); }
+  const rows = Object.entries(by).map(([m, a]) => ({ m, n: a.length, avg: a.reduce((x, y) => x + y, 0) / a.length, low: a.filter((x) => x <= 2).length })).sort((a, b) => b.avg - a.avg);
+  return `<div class="card"><h2 style="margin-top:0">Расшифровка</h2><table><tr><th>Модель и голос</th><th class="num">Средняя оценка</th><th class="num">Оценок 1–2</th><th class="num">Прослушано</th></tr>
+    ${rows.map((r) => `<tr><td>${esc(r.m)}</td><td class="num"><b>${r.avg.toFixed(2)}</b></td><td class="num">${r.low}</td><td class="num">${r.n}</td></tr>`).join('')}</table>
+    <p class="small soft">Разница меньше 0,3 при 10 фразах это скорее случайность. <button id="reset">Стереть оценки и начать заново</button></p></div>`;
+}
+function draw() {
+  const p = man.phrases[at], done = man.phrases.filter(full).length;
+  app.innerHTML = `${st.revealed ? results() : ''}
+  <div class="card"><div class="row"><span class="soft">Фраза ${at + 1} из ${man.phrases.length}</span><span class="grow"></span><span class="soft small">оценено полностью: ${done}</span></div>
+    <div class="han" lang="zh-CN">${esc(p.text)}</div><div class="py">${pinyin(p.pinyin)}</div><div>${esc(p.ru)}</div>
+    <div style="margin-top:12px">${p.clips.map((c, i) => `<div class="clip"><span class="letter">${'АБВГДЕЖЗ'[i]}</span>
+      <button data-hear="${c}" class="${playing === c ? 'on' : ''}">${playing === c ? 'Звучит…' : '▶ Слушать'}</button>
+      <span class="score row" role="group" aria-label="Оценка образца ${'АБВГДЕЖЗ'[i]}">${[1, 2, 3, 4, 5].map((n) => `<button data-vote="${c}" data-n="${n}" class="${st.votes[c]?.score === n ? 'on' : ''}" ${st.revealed ? 'disabled' : ''}>${n}</button>`).join('')}
+      ${key ? `<span class="small soft">${esc(key[c])}</span>` : ''}</span></div>`).join('')}</div>
+    <p class="small soft">1 — неприятно слушать, 5 — как живой человек. Клавиши: <kbd>1</kbd>…<kbd>${p.clips.length}</kbd> слушать, <kbd>→</kbd> дальше.</p>
+    <div class="row"><button id="prev" ${at ? '' : 'disabled'}>← Назад</button><button id="next" class="main" ${at < man.phrases.length - 1 ? '' : 'disabled'}>Дальше →</button><span class="grow"></span>
+      ${st.revealed ? '' : `<button id="reveal" ${done >= 5 ? '' : 'disabled'}>Показать, где какая модель</button>`}</div>
+    ${st.revealed ? '' : `<p class="small soft">Расшифровка откроется после 5 полностью оценённых фраз, для надёжности лучше 10. После неё оценки закрываются.</p>`}</div>
+  <div class="dots">${man.phrases.map((x, i) => `<button data-go="${i}" aria-label="Фраза ${i + 1}" class="${full(x) ? 'done' : ''} ${i === at ? 'cur' : ''}">${i + 1}</button>`).join('')}</div>`;
+}
+app.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.hear) hear(b.dataset.hear);
+  else if (b.dataset.vote) vote(b.dataset.vote, Number(b.dataset.n));
+  else if (b.dataset.go) { at = Number(b.dataset.go); draw(); }
+  else if (b.id === 'next') { at++; draw(); } else if (b.id === 'prev') { at--; draw(); }
+  else if (b.id === 'reveal') { st = await api('/api/votes', { method: 'POST', body: '{"reveal":true}' }); key = await api('/api/tts/key'); draw(); scrollTo(0, 0); }
+  else if (b.id === 'reset' && confirm('Стереть все оценки озвучки?')) { st = await api('/api/votes', { method: 'POST', body: '{"reset":true}' }); key = null; at = 0; draw(); }
+});
+addEventListener('keydown', (e) => {
+  if (!man || e.ctrlKey || e.altKey || e.metaKey) return;
+  const p = man.phrases[at], n = Number(e.key);
+  if (n >= 1 && n <= p.clips.length) hear(p.clips[n - 1]);
+  else if (e.key === 'ArrowRight' && at < man.phrases.length - 1) { at++; draw(); } else if (e.key === 'ArrowLeft' && at) { at--; draw(); }
+});
+</script>
+</html>

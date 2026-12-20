@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Тоны</title>
+<link rel="stylesheet" href="/web/probe.css">
+<style>
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } @media (max-width: 760px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
+  .tile { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; } .tile svg { width: 100%; display: block; }
+  .items { display: flex; flex-wrap: wrap; gap: 6px; } .items button { padding: 4px 10px; } .items .done { background: #e3efe9; } .items .cur { border: 2px solid var(--accent); }
+  .legend { display: flex; gap: 18px; } .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: .8rem; padding: 3px 8px; border-radius: 6px; transform: translate(-50%, -130%); white-space: nowrap; }
+  .plot { position: relative; }
+</style>
+<main>
+  <p class="small"><a href="/">← Пробы</a></p>
+  <h1>Тоны: ваша кривая против диктора</h1>
+  <p class="soft">Первый тон ровный и высокий, второй поднимается, третий низкий с провалом, четвёртый резко падает. Высота считается относительно вашего голоса, подстраиваться под диктора не нужно.</p>
+  <div id="state" class="msg">Загружаю анализ…</div>
+  <div id="app" aria-live="polite"></div>
+  <div id="total"></div>
+  <h2>Контрольный пример: метод на заведомо известных тонах</h2>
+  <div id="control"></div>
+</main>
+<script type="module">
+import { api, esc, FAKE, mark, play, record, session, stopPlay } from '/web/audio.js';
+const $ = (id) => document.getElementById(id);
+const items = await (await fetch('/tones/items.json')).json();
+const res = {}; let at = 0, rec = null, busy = false, err = '', server = {};
+const NAME = { 1: 'первый', 2: 'второй', 3: 'третий', 4: 'четвёртый', 5: 'нейтральный' };
+
+(async () => {
+  for (;;) { server = await api('/api/status').catch(() => ({ error: 'Сервер проб не отвечает' })); if (server.ready || server.error) break; await new Promise((r) => setTimeout(r, 700)); }
+  $('state').className = server.error ? 'msg err' : ''; $('state').textContent = server.error || (FAKE ? 'Проверочный режим: вместо микрофона звучит другой слог диктора.' : '');
+  draw();
+})();
+control();
+
+async function start() {
+  err = ''; stopPlay();
+  // Проверка без голоса: fake=1 — тот же звук, что у диктора; fake=ma4 — заведомо другой слог.
+  try { rec = await record({ fakeUrl: `/ref/${FAKE === '1' ? items[at].id : FAKE}.wav`, onLevel: (v) => { const i = document.querySelector('.level i'); if (i) i.style.transform = `scaleX(${v})`; } }); }
+  catch (e) { err = e.message; draw(); return; }
+  draw(); rec.ended?.then(() => rec && finish());
+}
+async function finish() {
+  const it = items[at], wav = rec.stop(); rec = null; busy = true; draw();
+  const r = await api('/api/record?' + new URLSearchParams({ cmd: 'tone', session: session(), item: it.id, ref: it.id }), { method: 'POST', body: wav }).catch(() => ({ error: 'Сервер проб не отвечает' }));
+  busy = false;
+  if (r.error) err = r.error; else (res[it.id] ||= []).push(r);
+  draw();
+}
+
+// ---- График: две линии в одной шкале, время каждой записи растянуто на ширину графика ----
+const W = 900, H = 260, L = 8, B = 30, T = 10;
+const y = (v) => T + (H - T - B) * (1 - (Math.max(-1, Math.min(1, v)) + 1) / 2);
+function path(line, len) { // разрыв линии там, где голоса нет
+  let d = '', last = -1;
+  for (const [t, v] of line) { d += `${t - last > 0.05 ? 'M' : 'L'}${(L + (W - 2 * L) * t / len).toFixed(1)} ${y(v).toFixed(1)}`; last = t; }
+  return d;
+}
+function warp(r) { // запись ученика приводится к слогам диктора, чтобы сравнивать слог под слогом
+  const src = r.syls.map((s) => s.span), dst = r.ref_bounds, a = [0, ...src.flat(), r.me_len], b = [0, ...dst.flat(), r.ref_len];
+  return r.me_line.map(([t, v]) => { let k = 0; while (k < a.length - 2 && t > a[k + 1]) k++; const q = a[k + 1] > a[k] ? (t - a[k]) / (a[k + 1] - a[k]) : 0; return [b[k] + q * (b[k + 1] - b[k]), v]; });
+}
+function plot(r) {
+  const me = warp(r);
+  return `<div class="legend small"><span><i style="border-color:var(--me)"></i>Вы</span><span><i style="border-color:var(--ref);border-top-style:dashed"></i>Диктор</span></div>
+  <div class="plot" data-len="${r.ref_len}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Высота голоса: вы и диктор">
+    ${[['высоко', .5], ['середина голоса', 0], ['низко', -.5]].map(([n, v]) => `<line x1="${L}" x2="${W - L}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L + 2}" y="${y(v) - 5}">${n}</text>`).join('')}
+    ${r.ref_bounds.map(([a, b], i) => { const x0 = L + (W - 2 * L) * a / r.ref_len, x1 = L + (W - 2 * L) * b / r.ref_len; return `${i ? `<line x1="${x0}" x2="${x0}" y1="${T}" y2="${H - B}" stroke="var(--line)"/>` : ''}<text x="${(x0 + x1) / 2}" y="${H - 8}" text-anchor="middle" style="font-size:17px;fill:var(--ink)">${mark(r.syls[i].syl)}</text>`; }).join('')}
+    <path d="${path(r.ref_line, r.ref_len)}" fill="none" stroke="var(--ref)" stroke-width="2.5" stroke-dasharray="7 5" stroke-linecap="round"/>
+    <path d="${path(me, r.ref_len)}" fill="none" stroke="var(--me)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+}
+const verdict = (s) => s.error ? `<span class="warn">? ${esc(s.error)}</span>` : s.verdict === 'ok' ? `<span class="ok">✓ ${NAME[s.want]} тон похож</span>`
+  : s.verdict === 'wrong' ? `<span class="bad">✗ нужен ${NAME[s.want]}, слышен ${NAME[s.heard]}</span>` : `<span class="warn">? похоже на ${NAME[s.heard]}, но не уверен</span>`;
+
+function draw() {
+  const it = items[at], list = res[it.id] || [], r = list.at(-1);
+  $('app').innerHTML = `${err ? `<div class="msg err">${esc(err)}</div>` : ''}<div class="card">
+    <div class="soft">${at < 12 ? 'Четыре тона' : 'Пары тонов'}: ${at + 1} из ${items.length}</div>
+    <div class="han" lang="zh-CN">${esc(it.text)}</div><div class="py" style="font-size:1.7rem">${it.syl.map(mark).join(' ')}</div><div>${esc(it.ru)}</div>
+    <div class="row" style="margin:14px 0"><button id="ref" ${rec ? 'disabled' : ''}>▶ Диктор <kbd>П</kbd></button>
+      <button id="rec" class="${rec ? 'rec' : 'main'}" ${busy || !server.ready ? 'disabled' : ''}>${rec ? '■ Готово' : busy ? 'Считаю…' : r ? '● Ещё раз' : '● Записать'} <kbd>пробел</kbd></button>
+      <span class="level" title="Громкость"><i></i></span><span class="grow"></span>${r ? '<button id="mine">▶ Моя запись</button>' : ''}<button id="prev" ${at && !rec ? '' : 'disabled'}>←</button><button id="next" ${at < items.length - 1 && !rec ? '' : 'disabled'}>Дальше →</button></div>
+    ${r ? `${plot(r)}<div class="row" style="gap:24px;margin-top:8px">${r.syls.map((s) => `<div><b>${mark(s.syl)}</b> ${verdict(s)}</div>`).join('')}</div>
+      ${r.calibrated ? '' : `<p class="small warn">Записей пока ${r.recordings}. Программа узнаёт ваш голос после четырёх, до этого оценка неточная.</p>`}` : '<p class="soft">После записи здесь появятся две кривые.</p>'}</div>
+    <div class="items">${items.map((x, i) => `<button data-go="${i}" class="${res[x.id] ? 'done' : ''} ${i === at ? 'cur' : ''}">${x.syl.map(mark).join(' ')}</button>`).join('')}</div>`;
+  const s = Object.values(res).flat().flatMap((z) => z.syls).filter((z) => !z.error && z.want < 5);
+  $('total').innerHTML = s.length ? `<h2>Что вы говорили и что услышал метод</h2><table><tr><th>Нужный тон</th>${[1, 2, 3, 4].map((t) => `<th class="num">слышен ${t}</th>`).join('')}</tr>${[1, 2, 3, 4].map((w) => `<tr><td>${NAME[w]}</td>${[1, 2, 3, 4].map((h) => { const n = s.filter((z) => z.want === w && z.heard === h).length; return `<td class="num ${w === h && n ? 'ok' : ''}">${n || '·'}</td>`; }).join('')}</tr>`).join('')}</table>` : '';
+}
+
+async function control() {
+  const [ex, sum] = await Promise.all(['examples', 'summary'].map((n) => fetch(`/tonedata/${n}.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+  if (!ex || !sum) { $('control').innerHTML = '<div class="msg">Контроль ещё не посчитан: запустите probes/tones/evaluate.py.</div>'; return; }
+  const p = (c) => c.map((v, i) => `${i ? 'L' : 'M'}${(8 + 184 * i / (c.length - 1)).toFixed(1)} ${(8 + 84 * (1 - (Math.max(-1, Math.min(1, v)) + 1) / 2)).toFixed(1)}`).join('');
+  const t = sum.tests, pct = (x) => Math.round(x * 100) + ' %';
+  const L2 = { held_out: 'Новые голоса, чистый звук', noise15: 'То же с шумом', flat70: 'Размах тона 70 % (робко)', flat40: 'Размах тона 40 % (почти плоско)' };
+  $('control').innerHTML = `<p class="soft">Мужской голос, которого метод не слышал при обучении, произносит слог «ma» четырьмя тонами. Строка показывает, что сказано, столбец, что требовалось. Галочки должны стоять только на диагонали.</p>
+  ${[1, 2, 3, 4].map((said) => `<div class="row" style="margin-top:12px"><b>Сказано ${mark('ma' + said)}</b><button data-wav="/tonedata/ma${said}.wav">▶</button></div><div class="grid4">${[1, 2, 3, 4].map((want) => { const e = ex.items.find((z) => z.said === said && z.want === want), ok = e.p >= sum.thresholds.p; return `<div class="tile"><div class="small">нужен ${mark('ma' + want)} <span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ похож' : '✗ другой'}</span></div><svg viewBox="0 0 200 100" role="img" aria-label="Сказано ${said}, нужен ${want}"><line x1="8" x2="192" y1="50" y2="50" stroke="var(--line)"/><path d="${p(e.ref)}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4"/><path d="${p(e.me)}" fill="none" stroke="var(--me)" stroke-width="2.5"/></svg></div>`; }).join('')}</div>`).join('')}
+  <h2>Насколько ему верить</h2><table><tr><th>Условия</th><th class="num">Слогов</th><th class="num">Поймано неверных тонов</th><th class="num">Зря отругано верных</th></tr>
+  ${Object.entries(t).map(([k, v]) => `<tr><td>${L2[k] || 'Другой синтез: ' + esc(k.replace('engine_', ''))}</td><td class="num">${v.n}</td><td class="num">${pct(v.caught)}</td><td class="num">${pct(v.false_alarm)}</td></tr>`).join('')}</table>`;
+}
+
+const go = (i) => { if (!rec && !busy && items[i]) { at = i; err = ''; draw(); } };
+const toggle = () => { if (!busy) rec ? finish() : server.ready && start(); };
+document.querySelector('main').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.wav) play(b.dataset.wav); else if (b.dataset.go) go(Number(b.dataset.go));
+  else ({ ref: () => play(`/ref/${items[at].id}.wav`), rec: toggle, prev: () => go(at - 1), next: () => go(at + 1), mine: () => play('/rec/' + res[items[at].id].at(-1).file) })[b.id]?.();
+});
+$('app').addEventListener('pointermove', (e) => { // значение под курсором, в полутонах считать незачем: показываем уровень словами
+  const box = e.target.closest?.('.plot'); document.querySelectorAll('.tip').forEach((t) => t.remove()); if (!box) return;
+  const r = res[items[at].id]?.at(-1); if (!r) return;
+  const bb = box.getBoundingClientRect(), t = (e.clientX - bb.left) / bb.width * r.ref_len, near = (l) => l.reduce((a, p) => (Math.abs(p[0] - t) < Math.abs(a[0] - t) ? p : a), [9, null]);
+  const f = (p) => (p[1] == null || Math.abs(p[0] - t) > .05 ? '—' : (p[1] > 0 ? '+' : '') + Math.round(p[1] * 100));
+  box.insertAdjacentHTML('beforeend', `<div class="tip" style="left:${e.clientX - bb.left}px;top:${e.clientY - bb.top}px">вы ${f(near(warp(r)))} · диктор ${f(near(r.ref_line))}</div>`);
+});
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); toggle(); } else if (e.code === 'KeyP' || e.key.toLowerCase() === 'п') { if (!rec) play(`/ref/${items[at].id}.wav`); } else if (e.key === 'ArrowRight') go(at + 1); else if (e.key === 'ArrowLeft') go(at - 1); });
+</script>
+</html>

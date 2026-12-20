@@ -1,0 +1,15 @@
+:root{--bg:#f6f4ee;--card:#fffdf8;--ink:#22262b;--soft:#5d6670;--line:#dedace;--accent:#1f6f63;--accent-ink:#fff;--me:#eb6834;--ref:#2a78d6;--ok:#1d7a3c;--bad:#b3322b;--warn:#8a5a00;--han:"Noto Sans SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 20px 80px}h1{font-size:1.6rem;margin:.2em 0}h2{font-size:1.15rem;margin:1.6em 0 .5em}
+a{color:var(--accent)}.soft{color:var(--soft)}.small{font-size:.875rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+button{font:inherit;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button:focus-visible{outline:3px solid #1f6f6355}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}button.rec{background:var(--bad);border-color:var(--bad);color:#fff}button.on{background:#e3efe9;border-color:var(--accent)}
+kbd{font:.78rem ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:#fff;color:var(--soft)}
+.han{font-family:var(--han);font-size:2.3rem;line-height:1.3}.py{font-size:1.25rem;color:var(--soft)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--soft);font-size:.875rem}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.msg{padding:10px 14px;border-radius:8px;background:#f7ecd3;color:var(--warn);margin:10px 0}.msg.err{background:#f8e3e0;color:var(--bad)}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.level{width:110px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.level i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+svg text{font:13px "Segoe UI",sans-serif;fill:var(--soft)}

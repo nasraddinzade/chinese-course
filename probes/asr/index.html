@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Распознавание речи</title>
+<link rel="stylesheet" href="/web/probe.css">
+<main>
+  <p class="small"><a href="/">← Пробы</a></p>
+  <h1>Распознавание вашей речи</h1>
+  <p class="soft">Послушайте диктора, нажмите «Записать», прочитайте фразу вслух и нажмите «Готово». Не старайтесь говорить идеально: нужно понять, какая модель понимает начинающего.</p>
+  <div id="state" class="msg">Загружаю модели…</div>
+  <div id="app" aria-live="polite"></div>
+  <div id="total"></div>
+</main>
+<script src="/vosk/vosk.js"></script>
+<script type="module">
+import { api, esc, FAKE, pinyin, play, record, session, stopPlay } from '/web/audio.js';
+const $ = (id) => document.getElementById(id);
+const NAMES = { vosk: 'Vosk small (в браузере)', sensevoice: 'SenseVoice-Small', zipformer: 'Zipformer (потоковый)', 'funasr-nano': 'Fun-ASR-Nano' };
+const items = (await (await fetch('/common/phrases.json')).json()).phrases.filter((p) => 'p01 p02 p03 p04 p05 p06 p07 p09 p11 p12 p13 p14 p16 p17 p18 p19 p23 p26 p28 p29'.split(' ').includes(p.id));
+const res = {}; let at = 0, rec = null, busy = '', err = '', vosk = null, voskErr = '', server = {};
+
+const voskReady = Vosk.createModel('/models/vosk/vosk-model-small-cn-0.22.tar.gz').then((m) => { vosk = m; }, (e) => { voskErr = String(e?.message || e); });
+(async () => {
+  for (;;) { server = await api('/api/status').catch(() => ({ error: 'Сервер проб не отвечает' })); if (server.ready || server.error) break; await new Promise((r) => setTimeout(r, 700)); }
+  await Promise.race([voskReady, new Promise((r) => setTimeout(r, 60000))]);
+  const bad = [voskErr && `Vosk не загрузился: ${voskErr}`, server.error, ...Object.entries(server.failed || {}).map(([k, v]) => `${NAMES[k]}: ${v}`)].filter(Boolean);
+  $('state').className = bad.length ? 'msg err' : ''; $('state').textContent = bad.join(' · ') || (FAKE ? 'Проверочный режим: вместо микрофона звучит диктор.' : '');
+  draw();
+})();
+
+let vr = null, voskText = [], voskLast = 0;
+async function start() {
+  err = ''; stopPlay(); voskText = [];
+  if (vosk) { vr = new vosk.KaldiRecognizer(16000); vr.on('result', (m) => { voskText.push(m.result?.text || ''); voskLast = performance.now(); }); }
+  try { rec = await record({ fakeUrl: `/ref/${items[at].id}.wav`, onLevel: (v) => { const i = document.querySelector('.level i'); if (i) i.style.transform = `scaleX(${v})`; }, onChunk: (b) => vr?.acceptWaveform(b) }); }
+  catch (e) { err = e.message; vr?.remove(); vr = null; draw(); return; }
+  draw(); rec.ended?.then(() => rec && finish());
+}
+async function finish() {
+  const p = items[at], t0 = performance.now(), wav = rec.stop(); rec = null; busy = p.id; draw();
+  let voskMs = null;
+  if (vr) { // последний кусок речи Vosk отдаёт только по команде; задержка — от «Готово» до текста
+    const before = voskText.length; vr.retrieveFinalResult();
+    for (let i = 0; i < 200 && voskText.length === before; i++) await new Promise((r) => setTimeout(r, 20));
+    voskMs = voskText.length > before ? Math.round(voskLast - t0) : null; vr.remove(); vr = null;
+  }
+  const said = voskText.join(' ').replace(/\s+/g, ''), t1 = performance.now();
+  const q = new URLSearchParams({ cmd: 'asr', session: session(), item: p.id, pinyin: p.pinyin, vosk: said });
+  const r = await api('/api/record?' + q, { method: 'POST', body: wav }).catch(() => ({ error: 'Сервер проб не отвечает' }));
+  busy = '';
+  if (r.error) err = 'Не получилось распознать: ' + r.error;
+  else { r.results.forEach((x) => { if (x.id === 'vosk') { x.ms = voskMs; if (!vosk) x.error = 'модель не загружена'; } }); r.net = Math.round(performance.now() - t1); r.results.sort((a, b) => Object.keys(NAMES).indexOf(a.id) - Object.keys(NAMES).indexOf(b.id)); res[p.id] = r; }
+  draw();
+}
+const line = (p, x) => x.error ? `<span class="bad">${esc(x.error)}</span>` : `<span lang="zh-CN" style="font-family:var(--han);font-size:1.25rem">${esc(x.text) || '<span class="bad small">ничего не услышала</span>'}</span>
+  <div class="small">${p.pinyin.split(' ').map((s, i) => `<span class="${x.ok[i] ? 'ok' : 'bad'}" style="${x.ok[i] ? '' : 'text-decoration:underline'}">${pinyin(s)}</span>`).join(' ')}${x.extra ? ` <span class="warn">+${x.extra} лишн.</span>` : ''}</div>`;
+function draw() {
+  const p = items[at], r = res[p.id], can = server.ready || vosk;
+  $('app').innerHTML = `${err ? `<div class="msg err">${esc(err)}</div>` : ''}<div class="card">
+    <div class="soft">Фраза ${at + 1} из ${items.length}</div><div class="han" lang="zh-CN">${esc(p.text)}</div><div class="py">${pinyin(p.pinyin)}</div><div>${esc(p.ru)}</div>
+    <div class="row" style="margin-top:14px"><button id="ref" ${rec ? 'disabled' : ''}>▶ Диктор <kbd>П</kbd></button>
+      <button id="rec" class="${rec ? 'rec' : 'main'}" ${busy || !can ? 'disabled' : ''}>${rec ? '■ Готово' : busy ? 'Распознаю…' : r ? '● Записать ещё раз' : '● Записать'} <kbd>пробел</kbd></button>
+      <span class="level" title="Громкость"><i></i></span><span class="grow"></span>${r ? `<button id="mine">▶ Моя запись</button>` : ''}
+      <button id="prev" ${at && !rec ? '' : 'disabled'}>←</button><button id="next" ${at < items.length - 1 && !rec ? '' : 'disabled'}>Дальше →</button></div>
+    ${r ? `<table style="margin-top:16px"><tr><th>Модель</th><th>Услышала</th><th class="num">Задержка</th></tr>${r.results.map((x) => `<tr><td>${NAMES[x.id]}</td><td>${line(p, x)}</td><td class="num">${x.ms == null ? '—' : x.ms + ' мс'}</td></tr>`).join('')}</table>
+      <p class="small soft">Зелёные слоги услышаны верно (без учёта тона), красные — нет. Запись ${r.seconds} с.</p>` : ''}</div>`;
+  const all = Object.values(res);
+  $('total').innerHTML = all.length ? `<h2>Итог по ${all.length} фразам</h2><table><tr><th>Модель</th><th class="num">Верных слогов</th><th class="num">Лишних слогов</th><th class="num">Средняя задержка</th></tr>${Object.keys(NAMES).map((id) => {
+    const a = all.map((z) => z.results.find((y) => y.id === id)).filter((y) => y && !y.error); if (!a.length) return '';
+    const n = a.reduce((s, y) => s + y.ok.length, 0), k = a.reduce((s, y) => s + y.ok.filter(Boolean).length, 0), m = a.filter((y) => y.ms != null);
+    return `<tr><td>${NAMES[id]}</td><td class="num">${Math.round(100 * k / n)} %</td><td class="num">${a.reduce((s, y) => s + y.extra, 0)}</td><td class="num">${m.length ? Math.round(m.reduce((s, y) => s + y.ms, 0) / m.length) + ' мс' : '—'}</td></tr>`;
+  }).join('')}</table><p class="small soft">Результаты сохраняются на этом компьютере и попадут в отчёт.</p>` : '';
+}
+const go = (d) => { if (!rec && !busy && items[at + d]) { at += d; err = ''; draw(); } };
+const toggle = () => { if (busy) return; rec ? finish() : (server.ready || vosk) && start(); };
+$('app').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ({ ref: () => play(`/ref/${items[at].id}.wav`), rec: toggle, prev: () => go(-1), next: () => go(1), mine: () => play('/rec/' + res[items[at].id].file) })[b.id]?.(); });
+addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return; if (e.code === 'Space') { e.preventDefault(); toggle(); } else if (e.code === 'KeyP' || e.key.toLowerCase() === 'п') { if (!rec) play(`/ref/${items[at].id}.wav`); } else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); });
+</script>
+</html>
