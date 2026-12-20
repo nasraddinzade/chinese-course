@@ -35,7 +35,7 @@ const scene = new Map(audit.changes.map((c) => [c.day, c]));
 
 // ---- 2. Живая речь по урокам ----
 const blocks = [[1, 14], [15, 22], [23, 40], [41, 55], [56, 70]];
-const realFor = (name, L) => { const a = L[0].n;
+const realFor = (name, L, facts = () => '') => { const a = L[0].n;
   return step(name,
     `Ты носитель путунхуа, живёшь в Ханчжоу. ${LEARNER}
 Для каждого урока опиши живой разговор:
@@ -45,7 +45,7 @@ const realFor = (name, L) => { const a = L[0].n;
 - save: одна фраза, которой ученик выкрутится, простая, из слов его уровня или заученная целиком.
 ${a === 1 ? 'В уроках 1–6 save это набор выживания, каждая фраза нужна везде: не понял, повторите, медленнее, как это сказать, напишите, я учу китайский.' : ''}
 Пиньинь: словарные тоны, 一 всегда yī, 不 всегда bù, эризация с r на конце слога, нейтральный тон без знака. Числа пиши иероглифами, не цифрами. Латинские слова (bug, HR) в пиньине повторяй как есть.`,
-    `УРОКИ:\n${L.map((l) => `${l.n}. ${l.title} [${l.topic}]\n${l.days.map((d) => `  ${(scene.get(d.id) || d).title}: ${(scene.get(d.id) || d).scene}`).join('\n')}`).join('\n')}\n\nСхема: {"lessons":[{"n":${a},"can":"","hear":[{"text":"","py":"","ru":"","who":"кто говорит"}],"twist":"","save":{"text":"","py":"","ru":""}}]}`,
+    `УРОКИ:\n${L.map((l) => `${l.n}. ${l.title} [${l.topic}]\n${l.days.map((d) => `  ${(scene.get(d.id) || d).title}: ${(scene.get(d.id) || d).scene}`).join('\n')}${facts(l)}`).join('\n')}\n\nСхема: {"lessons":[{"n":${a},"can":"","hear":[{"text":"","py":"","ru":"","who":"кто говорит"}],"twist":"","save":{"text":"","py":"","ru":""}}]}`,
     (j) => {
       const bad = [], got = new Set((j.lessons || []).map((l) => l.n));
       for (const l of L) if (!got.has(l.n)) bad.push(`нет урока ${l.n}`);
@@ -81,6 +81,32 @@ const touched = [...new Set(modern.changes.map((c) => Number(c.day.split('.')[0]
 for (const t of modern.titles || []) plan.lessons[t.n - 1].title = t.title;
 real.push(await realFor('9-real-modern', plan.lessons.filter((l) => touched.includes(l.n))));
 
+// ---- Правки по исследованию: research_notes. Факт без ссылки из заметок в план не попадает ----
+const NOTES = 'research_notes/Жизнь в Китае для иностранца/';
+const TOPICS = { svyaz_i_platezhi: 'связь, номер телефона, оплата, банк', zhilyo_i_dokumenty: 'жильё, хозяева, агенты, регистрация, документы, ремонт, соседи', eda_pokupki_dostavka: 'еда, рынок, магазины, одежда, доставка, посылки', transport_i_poezdki: 'Didi, метро, поезда, отели, храмы и парки, самолёты', rabota_v_it: 'работа, чаты, созвоны, отпуск, релизы, собеседования', zdorovye_i_etiket: 'врач, аптека, гости, праздники, соседи, аварии, потерянные вещи, общение' };
+const brief = () => plan.lessons.map((l) => `${l.n}. ${l.title} [${l.topic}] HSK ${l.hsk}\n` + l.days.map((d) => { const c = scene.get(d.id) || d; return `  ${d.id} ${c.title}. ${c.scene} | слова: ${d.words.map((w) => w.w).join(' ')}`; }).join('\n')).join('\n');
+const research = await Promise.all(Object.entries(TOPICS).map(([f, about]) => { const text = fs.readFileSync(`${NOTES}${f}.md`, 'utf8');
+  return step(`11-research-${f}`, `Ты редактор курса китайского. ${LEARNER}
+Перед тобой заметки исследования о жизни в Китае и план курса. Твоя область: ${about}. Другие области не трогай.
+changes: исправь сцены, которые противоречат фактам, и оживи пустые настоящими подробностями из заметок (заминка, отказ, правило). Не меняй то, что и так верно. Новая сцена подходит словам дня; герои курса те же; не больше 12 замен.
+know: 1–2 тонкости на урок твоей области, по-русски, одна фраза, полезная человеку, который приедет жить. Только то, что прямо сказано в заметках.
+У каждой правки и тонкости url: ссылка из заметок, где это написано, скопированная точно. basis: official (правило), press (новость), guide (путеводитель, блог), people (рассказ человека). Строки с пометками composed, [R], [MK], UNSOURCED фактом не считаются.`,
+  `ПЛАН:\n${brief()}\n\nЗАМЕТКИ:\n${text}\n\nСхема: {"changes":[{"day":"2.1","title":"","scene":"1 предложение","why":"","url":"","basis":"press"}],"know":[{"n":2,"fact":"","url":"","basis":"guide"}]}`,
+  (j) => [...(j.changes || []), ...(j.know || [])].flatMap((x) => [!text.includes(x.url) && `ссылки нет в заметках: ${x.url} (${x.day || x.n})`, x.day && !ids.has(x.day) && `нет дня ${x.day}`, x.day && !x.scene && `${x.day}: нет сцены`, x.n && !x.fact && `урок ${x.n}: пустая тонкость`].filter(Boolean))); }));
+const clash = new Map(); for (const r of research) for (const c of r.changes || []) clash.set(c.day, [...(clash.get(c.day) || []), c]);
+for (const [d, cs] of clash) if (cs.length > 1) console.log(`день ${d}: правки из ${cs.length} областей, взята первая: ${cs.map((c) => c.title).join(' / ')}`);
+for (const [d, [c]] of clash) scene.set(d, c);
+const KNOW = new Map(); for (const r of research) for (const k of r.know || []) KNOW.set(k.n, [...(KNOW.get(k.n) || []), { fact: k.fact, url: k.url, basis: k.basis }]);
+const fixed = [...new Set([...clash.keys()].map((d) => Number(d.split('.')[0])))].sort((a, b) => a - b);
+const parts = []; for (let i = 0; i < fixed.length; i += 15) parts.push(fixed.slice(i, i + 15));
+real.push(...await Promise.all(parts.map((ns, i) => realFor(`12-real-research-${i + 1}`, plan.lessons.filter((l) => ns.includes(l.n)), (l) => (KNOW.get(l.n) || []).map((k) => `\n  факт: ${k.fact}`).join('')))));
+// Правила живой речи для всех будущих диалогов
+const speechText = fs.readFileSync(`${NOTES}zhivaya_rech.md`, 'utf8');
+const speech = await step('13-speech', `Ты редактор диалогов курса китайского. ${LEARNER}
+Из заметок о живой речи сделай правила для автора диалогов: 15–25 пунктов. book: как в учебнике, say: как говорить ученику, hear: что он услышит, when: ситуация, по-русски. Речь Ханчжоу: 哪里, 这里, 一点 вместо 哪儿, 这儿, 一点儿. Помеченное [MK] бери только с basis "unverified". url копируй из заметок точно; для unverified оставь пустым.`,
+  `ЗАМЕТКИ:\n${speechText}\n\nСхема: {"rules":[{"book":"","say":"","hear":"","when":"","url":"","basis":"people"}]}`,
+  (j) => (j.rules || []).flatMap((r) => (r.basis !== 'unverified' && !speechText.includes(r.url) || (r.basis !== 'unverified' && !r.url) ? [`ссылки нет в заметках: ${r.url} (${r.say})`] : [])).concat((j.rules || []).length < 12 ? ['правил меньше 12'] : []));
+
 // ---- Надписи: приложения и вывески, которые надо узнавать глазами ----
 const screens = await Promise.all([[1, 35], [36, 70]].map(([a, b]) => { const L = plan.lessons.filter((l) => l.n >= a && l.n <= b); return step(`10-screen-${a}`,
   `Ты носитель, живёшь в Ханчжоу, хорошо знаешь китайские приложения. ${LEARNER}
@@ -105,8 +131,15 @@ for (const d of wrong) { const { h } = items[Number(d.where)]; (h.review ??= [])
 const R = new Map(real.flatMap((x) => x.lessons).map((l) => [l.n, l]));
 for (const l of plan.lessons) {
   for (const d of l.days) { const c = scene.get(d.id); if (c) { d.title = c.title || d.title; d.scene = c.scene; } }
-  const { can, hear, twist, save } = R.get(l.n); l.real = { can, hear, twist, save, screen: SCREEN.get(l.n) };
+  const { can, hear, twist, save } = R.get(l.n); l.real = { can, hear, twist, save, screen: SCREEN.get(l.n) }; l.know = KNOW.get(l.n) || [];
 }
+// Ручные правки последними: их сделал человек, прочитав результат
+const fix = JSON.parse(fs.readFileSync('content/zh/corrections.json', 'utf8')), hand = (n, starts) => { const l = plan.lessons[n - 1], i = l.know.findIndex((k) => k.fact.startsWith(starts)); if (i < 0) console.log(`ручная правка не нашла место: урок ${n}, «${starts}»`); return [l, i]; };
+for (const c of fix.scenes) { const d = plan.lessons.flatMap((l) => l.days).find((x) => x.id === c.day); Object.assign(d, { title: c.title || d.title, scene: c.scene }); }
+for (const c of fix.know_drop) { const [l, i] = hand(c.n, c.starts); if (i >= 0) l.know.splice(i, 1); }
+for (const c of fix.know_edit) { const [l, i] = hand(c.n, c.starts); if (i >= 0) l.know[i] = { ...l.know[i], fact: c.fact }; }
+for (const c of fix.know_add) plan.lessons[c.n - 1].know.push({ fact: c.fact, url: c.url, basis: c.basis });
+plan.speech = speech.rules;
 for (const m of modern.moves || []) { // слово целиком переезжает на более ранний день
   const from = plan.lessons.flatMap((l) => l.days).find((d) => d.words.some((w) => w.w === m.w)), to = plan.lessons.flatMap((l) => l.days).find((d) => d.id === m.to);
   if (from !== to) to.words.push(...from.words.splice(from.words.findIndex((w) => w.w === m.w), 1));
@@ -114,5 +147,6 @@ for (const m of modern.moves || []) { // слово целиком переез�
 fs.writeFileSync('content/zh/curriculum.json', JSON.stringify(plan, null, 1) + '\n');
 const left = real.flatMap((x) => x._issues);
 console.log('сцен заменено', scene.size, '| уроков с живой речью', R.size, '| осталось замечаний', left.length); left.forEach((x) => console.log('  ', x));
+console.log('исследование: сцен исправлено', clash.size, '| уроков с тонкостями', KNOW.size, '| правил речи', speech.rules.length);
+[...clash].forEach(([d, [c]]) => console.log(`  ${d} ${c.title}: ${c.scene} (${c.why}) [${c.basis}]`));
 console.log('уроков затронуто', touched.join(','), '| переносы:', (modern.moves || []).map((m) => `${m.w}→${m.to}`).join(' '));
-modern.changes.forEach((c) => console.log(`  ${c.day} ${c.title}: ${c.scene} (${c.why})`));
