@@ -55,13 +55,17 @@ test('тонкости жизни: у каждой источник, повто�
   for (const k of all) { assert.match(k.url, /^https?:\/\//, `урок ${k.n}`); assert.ok(['official', 'press', 'guide', 'people'].includes(k.basis), `урок ${k.n}: ${k.basis}`); }
   assert.equal(new Set(all.map((k) => k.fact)).size, all.length, 'одинаковые тонкости');
   const fix = JSON.parse(fs.readFileSync(new URL('./corrections.json', import.meta.url), 'utf8'));
-  for (const c of fix.scenes) assert.equal(days.find((d) => d.id === c.day).scene, c.scene, c.day);
-  for (const c of fix.know_drop) assert.ok(!plan.lessons[c.n - 1].know.some((k) => k.fact.startsWith(c.starts)), c.starts);
+  for (const c of fix.hero.scenes) assert.equal(days.find((d) => d.id === c.day).scene, c.scene, c.day);
+  for (const c of fix.hero.know_drop) assert.ok(!plan.lessons[c.n - 1].know.some((k) => k.fact.startsWith(c.starts)), c.starts);
 });
-test('проверенное исследованием не вернулось: возраст и код при покупке SIM, утренний звонок, примерка на Сыцзицине', () => {
-  const s = (id) => days.find((d) => d.id === id).scene;
-  assert.doesNotMatch(s('2.1'), /возраст|SMS/); assert.match(s('45.1'), /откатить/); assert.match(s('39.1'), /не дают примерить/); assert.match(s('10.2'), /зарегистрировать/);
+test('история про путешественника: ни старой героини, ни работы по найму, ни России', () => {
+  const bad = /(?<![а-яё])Анн[аеуыо](?![а-яё])|安娜|Росси|俄罗斯|вид на жительство|больничн|испытательн/i;
+  for (const l of plan.lessons) for (const t of [l.title, ...l.days.flatMap((d) => [d.title, d.scene]), l.real.can, l.real.twist, ...l.know.map((k) => k.fact)]) assert.doesNotMatch(t, bad, `урок ${l.n}: ${t}`);
+  for (const g of plan.grammar) assert.doesNotMatch(g.example, bad, g.id);
+  assert.equal(plan.cast[0].name, '艾明');
+  assert.ok(plan.lessons.filter((l) => l.days.some((d) => d.scene.includes('Эмин'))).length >= 65);
 });
+test('личных данных ученика в плане нет: репозиторий открыт', () => assert.doesNotMatch(JSON.stringify(plan), /Рамин|拉明/));
 test('нужное с первых дней стоит рано', () => {
   const at = (w) => Number(plan.lessons.find((l) => l.days.some((d) => d.words.some((x) => x.w === w))).n);
   for (const [w, max] of [['几', 2], ['要', 2], ['谢谢', 2], ['电话', 7]]) assert.ok(at(w) <= max, `${w}: урок ${at(w)}`);

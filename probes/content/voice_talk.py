@@ -17,14 +17,25 @@ from kokoro_zh import Kokoro
 from pinyin import align, base, hanzi_to_syls, same_base, syl, tone
 from pypinyin.contrib.tone_convert import to_initials  # noqa: F401  (проверка, что словарь слогов на месте)
 
-VOICE = {"Анна": ("zf_001", 1.0), "Тётя Ли": ("zf_024", 1.12), "тётя Ли": ("zf_024", 1.12), "Чэнь Сяомин": ("zm_010", 1.12)}
+VOICE = {"Эмин": ("zm_010", 1.0), "тётя Ли": ("zf_024", 1.12), "Лю Фан": ("zf_001", 1.1), "Ван Лэй": ("zm_020", 1.12), "Чэнь Сяомин": ("zm_031", 1.12), "мастер Чжао": ("zm_045", 1.1)}
+OTHERS = [("zm_056", 1.12), ("zf_042", 1.12), ("zm_061", 1.12), ("zf_078", 1.12)]  # эпизодические люди: каждому свой голос
 SYL = re.compile(r"(?:zh|ch|sh|[bpmfdtnlgkhjqxrzcsyw])?(?:iang|iong|uang|ueng|ang|eng|ing|ong|iao|ian|uai|uan|ai|ei|ao|ou|an|en|er|ia|ie|iu|in|ua|uo|ui|un|ve|ue|vn|a|o|e|i|u|v)r?")
+
+
+# Латиница, которую разработчики вставляют в китайскую речь: звуки английские, в обозначениях Kokoro.
+LATIN = {"AI Agent": "ˌAˈI ˈAʤᵊnt", "AI": "ˌAˈI", "Agent": "ˈAʤᵊnt", "bug": "bˈʌɡ", "APP": "ˈæp", "API": "ˌApˌiˈI"}
 
 
 def spoken(text, py):
     """Словарный пиньинь → как это звучит: 一, 不 и третий перед третьим. Возвращает слоги и знаки препинания."""
     import subprocess
 
+    words = [w for w in sorted(LATIN, key=len, reverse=True) if w in text]
+    for w in words:
+        py = py.replace(w, " ")
+        text = text.replace(w, {w: chr(0xE000 + i) for i, w in enumerate(LATIN)}[w])
+    if re.search(r"[A-Za-z]", text):
+        raise SystemExit(f"Не знаю, как читать латиницу: {text}. Добавьте слово в LATIN.")
     js = "import('./probes/content/check.mjs').then(m=>console.log(JSON.stringify(m.syllables(process.argv[1]))))"
     raw = json.loads(subprocess.run(["node", "-e", js, py], capture_output=True, text=True, encoding="utf-8", cwd=HERE.parents[1]).stdout)
     s = [x.replace("ü", "v") for x in raw]
@@ -36,6 +47,8 @@ def spoken(text, py):
             out.append(s[k])
             han.append((len(out) - 1, c))
             k += 1
+        elif 0xE000 <= ord(c) < 0xE000 + len(LATIN):
+            out.append(" " + list(LATIN.values())[ord(c) - 0xE000] + " ")
         elif c in "，、：；":
             out.append(",")
         elif c in "。！？…":
@@ -61,7 +74,7 @@ from tonelib import to_mono16
 
 parts, n, bad1, bad2 = [], 0, 0, 0
 for l in talk["lines"]:
-    v, speed = VOICE[l["who"]]
+    v, speed = VOICE.setdefault(l["who"], OTHERS[sum(w not in ("Эмин", "тётя Ли", "Лю Фан", "Ван Лэй", "Чэнь Сяомин", "мастер Чжао") for w in VOICE) % len(OTHERS)])
     said = spoken(l["text"], l["py"])
     x, _ = k.say(said, v, speed)
     y = to_mono16(x, 24000).astype(np.float32)
