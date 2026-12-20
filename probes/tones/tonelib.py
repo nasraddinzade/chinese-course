@@ -85,6 +85,24 @@ def features(c):
     return np.concatenate([d, [c[:3].mean(), c.min(), c[-3:].mean(), c.max(), np.argmin(c) / POINTS]])
 
 
+def voiced_seconds(t, f, start=None, end=None):
+    g = voiced_span(t, f, start, end)
+    return 0.0 if g is None else float(t[g[-1]] - t[g[0]])
+
+
+def syllable_features(curves, secs, i):
+    """Признаки слога вместе с соседом: в слове тон читается относительно него (низкий третий после высокого первого)."""
+    own = features(curves[i])
+    if len(curves) == 1:
+        return own
+    j = i - 1 if i else 1
+    n = curves[j]
+    if n is None:
+        return np.concatenate([own, [0.5, own[0], own[0], 0.0]])
+    near = n[-3:].mean() if i else n[:3].mean()
+    return np.concatenate([own, [secs[i] / max(1e-3, secs[i] + secs[j]), n.mean(), near, curves[i].mean() - n.mean()]])
+
+
 class ToneJudge:
     """LDA с общей ковариацией: мало параметров, не переобучается, считает вероятности. Отдельно по месту слога."""
 
@@ -103,11 +121,14 @@ class ToneJudge:
             self.p[w] = {"classes": classes, "mu": mu.tolist(), "inv": np.linalg.inv(S).tolist()}
         return self
 
-    def proba(self, feat, where="single"):
-        q = self.p.get(where) or self.p["single"]
+    def proba(self, feat, where="single", only=None):
+        """only — из каких тонов выбирать: если требуется полный тон, нейтральный в соперники не берётся."""
+        q = self.p[where]
         mu, inv = np.array(q["mu"]), np.array(q["inv"])
         d = feat - mu
         s = -0.5 * np.einsum("ij,jk,ik->i", d, inv, d)
+        if only:
+            s = np.where(np.isin(q["classes"], only), s, -np.inf)
         e = np.exp(s - s.max())
         return dict(zip(q["classes"], (e / e.sum()).tolist()))
 
@@ -129,7 +150,13 @@ def mfcc(x, sr=16000):
 
 
 def transfer_bounds(ref_x, usr_x, bounds):
-    """Границы слогов диктора (секунды) → границы в записи ученика через DTW по MFCC."""
+    """Границы слогов диктора (секунды) → границы в записи ученика через DTW по MFCC.
+
+    Тишина вокруг слова диктора отрезается: иначе ей пришлось бы найти пару в речи ученика,
+    и начало первого слога уезжало (видно на одинаковых записях, см. test_tonelib.py)."""
+    cut = max(0.0, bounds[0][0] - 0.03)
+    ref_x = ref_x[int(cut * 16000) : int((bounds[-1][1] + 0.03) * 16000)]
+    bounds = [(s - cut, e - cut) for s, e in bounds]
     tr, A = mfcc(ref_x)
     tu, B = mfcc(usr_x)
     C = cdist(A, B, "cosine")

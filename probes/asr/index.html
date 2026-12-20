@@ -16,7 +16,7 @@
 <script type="module">
 import { api, esc, FAKE, pinyin, play, record, session, stopPlay } from '/web/audio.js';
 const $ = (id) => document.getElementById(id);
-const NAMES = { vosk: 'Vosk small (в браузере)', sensevoice: 'SenseVoice-Small', zipformer: 'Zipformer (потоковый)', 'funasr-nano': 'Fun-ASR-Nano' };
+const NAMES = { vosk: 'Vosk small (в браузере)', sensevoice: 'SenseVoice-Small', zipformer: 'Zipformer (потоковый)', pinyin: 'Пиньинь-модель (пишет звуки, не слова)' };
 const items = (await (await fetch('/common/phrases.json')).json()).phrases.filter((p) => 'p01 p02 p03 p04 p05 p06 p07 p09 p11 p12 p13 p14 p16 p17 p18 p19 p23 p26 p28 p29'.split(' ').includes(p.id));
 const res = {}; let at = 0, rec = null, busy = '', err = '', vosk = null, voskErr = '', server = {};
 
@@ -53,7 +53,7 @@ async function finish() {
   else { r.results.forEach((x) => { if (x.id === 'vosk') { x.ms = voskMs; if (!vosk) x.error = 'модель не загружена'; } }); r.net = Math.round(performance.now() - t1); r.results.sort((a, b) => Object.keys(NAMES).indexOf(a.id) - Object.keys(NAMES).indexOf(b.id)); res[p.id] = r; }
   draw();
 }
-const line = (p, x) => x.error ? `<span class="bad">${esc(x.error)}</span>` : `<span lang="zh-CN" style="font-family:var(--han);font-size:1.25rem">${esc(x.text) || '<span class="bad small">ничего не услышала</span>'}</span>
+const line = (p, x) => x.error ? `<span class="bad">${esc(x.error)}</span>` : `<span lang="zh-CN" style="font-family:var(--han);font-size:1.25rem">${esc(Array.isArray(x.text) ? x.text.map(pinyin).join(' ') : x.text) || '<span class="bad small">ничего не услышала</span>'}</span>
   <div class="small">${p.pinyin.split(' ').map((s, i) => `<span class="${x.ok[i] ? 'ok' : 'bad'}" style="${x.ok[i] ? '' : 'text-decoration:underline'}">${pinyin(s)}</span>`).join(' ')}${x.extra ? ` <span class="warn">+${x.extra} лишн.</span>` : ''}</div>`;
 function draw() {
   const p = items[at], r = res[p.id], can = server.ready || vosk;

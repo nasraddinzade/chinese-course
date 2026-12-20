@@ -50,6 +50,12 @@ class PeakMemory:
         return round(getattr(m, "peak_wset", m.rss) / 2**20)
 
 
+def power():
+    """Питание влияет на частоту процессора: без этой пометки цифры от батареи нельзя сравнивать с цифрами от сети."""
+    b = psutil.sensors_battery()
+    return {"plugged": bool(b.power_plugged), "percent": b.percent} if b else {"plugged": True}
+
+
 def dir_size_mb(*paths):
     n = 0
     for p in paths:
@@ -220,7 +226,7 @@ def main():
         "engine": args.engine, "threads": args.threads, "voices": voices, "phrases": len(phrases), "failed": len(rows) - len(ok),
         "rtf": round(g / a, 3), "rtf_median": round(rtfs[len(rtfs) // 2], 3), "rtf_worst": round(rtfs[-1], 3),
         "gen_median_s": round(sorted(r["gen_s"] for r in ok)[len(ok) // 2], 2),
-        "load_s": round(load_s, 1), "warmup_s": round(warm_s, 1), "peak_ram_mb": mem.mb(), "python_base_mb": base, "model_disk_mb": dir_size_mb(*files),
+        "power": power(), "load_s": round(load_s, 1), "warmup_s": round(warm_s, 1), "peak_ram_mb": mem.mb(), "python_base_mb": base, "model_disk_mb": dir_size_mb(*files),
     }
     out.mkdir(parents=True, exist_ok=True)
     (out / "result.json").write_text(json.dumps({"summary": summary, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")

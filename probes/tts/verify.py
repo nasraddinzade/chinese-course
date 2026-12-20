@@ -103,7 +103,7 @@ def everything():
     sense, ton = SenseVoice(), ToneZipformer()
     res = {}
     for d in sorted(OUT.iterdir()):
-        if not (d / "result.json").exists():
+        if not (d / "result.json").exists() or d.name.endswith(("-short", "-repeat")):
             continue
         for v in sorted(x for x in d.iterdir() if x.is_dir()):
             rows = {}

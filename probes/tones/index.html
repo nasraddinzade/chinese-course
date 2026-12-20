@@ -31,7 +31,7 @@ const NAME = { 1: 'первый', 2: 'второй', 3: 'третий', 4: 'че
 
 (async () => {
   for (;;) { server = await api('/api/status').catch(() => ({ error: 'Сервер проб не отвечает' })); if (server.ready || server.error) break; await new Promise((r) => setTimeout(r, 700)); }
-  $('state').className = server.error ? 'msg err' : ''; $('state').textContent = server.error || (FAKE ? 'Проверочный режим: вместо микрофона звучит другой слог диктора.' : '');
+  $('state').className = server.error ? 'msg err' : ''; $('state').textContent = server.error || (FAKE === '1' ? 'Проверочный режим: вместо микрофона звучит диктор.' : FAKE ? `Проверочный режим: вместо микрофона всегда звучит ${mark(FAKE)}.` : '');
   draw();
 })();
 control();
@@ -95,11 +95,11 @@ async function control() {
   if (!ex || !sum) { $('control').innerHTML = '<div class="msg">Контроль ещё не посчитан: запустите probes/tones/evaluate.py.</div>'; return; }
   const p = (c) => c.map((v, i) => `${i ? 'L' : 'M'}${(8 + 184 * i / (c.length - 1)).toFixed(1)} ${(8 + 84 * (1 - (Math.max(-1, Math.min(1, v)) + 1) / 2)).toFixed(1)}`).join('');
   const t = sum.tests, pct = (x) => Math.round(x * 100) + ' %';
-  const L2 = { held_out: 'Новые голоса, чистый звук', noise15: 'То же с шумом', flat70: 'Размах тона 70 % (робко)', flat40: 'Размах тона 40 % (почти плоско)' };
-  $('control').innerHTML = `<p class="soft">Мужской голос, которого метод не слышал при обучении, произносит слог «ma» четырьмя тонами. Строка показывает, что сказано, столбец, что требовалось. Галочки должны стоять только на диагонали.</p>
-  ${[1, 2, 3, 4].map((said) => `<div class="row" style="margin-top:12px"><b>Сказано ${mark('ma' + said)}</b><button data-wav="/tonedata/ma${said}.wav">▶</button></div><div class="grid4">${[1, 2, 3, 4].map((want) => { const e = ex.items.find((z) => z.said === said && z.want === want), ok = e.p >= sum.thresholds.p; return `<div class="tile"><div class="small">нужен ${mark('ma' + want)} <span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ похож' : '✗ другой'}</span></div><svg viewBox="0 0 200 100" role="img" aria-label="Сказано ${said}, нужен ${want}"><line x1="8" x2="192" y1="50" y2="50" stroke="var(--line)"/><path d="${p(e.ref)}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4"/><path d="${p(e.me)}" fill="none" stroke="var(--me)" stroke-width="2.5"/></svg></div>`; }).join('')}</div>`).join('')}
+  const L2 = { clean: 'чистый звук', noise15: 'с шумом', flat70: 'размах тона 70 % (робко)', flat40: 'размах тона 40 % (почти плоско)' }, L1 = { single: 'Слоги', word: 'Слова из двух слогов' };
+  $('control').innerHTML = `<p class="soft">Живой носитель, которого метод не слышал при обучении, произносит слог «ma» четырьмя тонами. Строка показывает, что сказано, столбец, что требовалось. Галочки должны стоять только на диагонали.</p>
+  ${[1, 2, 3, 4].map((said) => `<div class="row" style="margin-top:12px"><b>Сказано ${mark('ma' + said)}</b><button data-wav="/tonedata/ma${said}.wav">▶</button></div><div class="grid4">${[1, 2, 3, 4].map((want) => { const e = ex.items.find((z) => z.said === said && z.want === want), ok = e.p >= sum.thresholds.single; return `<div class="tile"><div class="small">нужен ${mark('ma' + want)} <span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ похож' : '✗ другой'}</span></div><svg viewBox="0 0 200 100" role="img" aria-label="Сказано ${said}, нужен ${want}"><line x1="8" x2="192" y1="50" y2="50" stroke="var(--line)"/><path d="${p(e.ref)}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="5 4"/><path d="${p(e.me)}" fill="none" stroke="var(--me)" stroke-width="2.5"/></svg></div>`; }).join('')}</div>`).join('')}
   <h2>Насколько ему верить</h2><table><tr><th>Условия</th><th class="num">Слогов</th><th class="num">Поймано неверных тонов</th><th class="num">Зря отругано верных</th></tr>
-  ${Object.entries(t).map(([k, v]) => `<tr><td>${L2[k] || 'Другой синтез: ' + esc(k.replace('engine_', ''))}</td><td class="num">${v.n}</td><td class="num">${pct(v.caught)}</td><td class="num">${pct(v.false_alarm)}</td></tr>`).join('')}</table>`;
+  ${Object.entries(t).map(([k, v]) => `<tr><td>${L1[k.split('_')[0]]}, ${L2[k.split('_')[1]]}</td><td class="num">${v.n}</td><td class="num">${pct(v.caught)}</td><td class="num">${pct(v.false_alarm)}</td></tr>`).join('')}</table>`;
 }
 
 const go = (i) => { if (!rec && !busy && items[i]) { at = i; err = ''; draw(); } };

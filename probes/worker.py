@@ -16,9 +16,9 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
-from asr import DATA, FunAsrNano, SenseVoice, Zipformer  # noqa: E402
+from asr import DATA, SenseVoice, ToneZipformer, Zipformer  # noqa: E402
 from pinyin import align, hanzi_to_syls, same_base  # noqa: E402
-from tonelib import ToneJudge, contour, distance, features, pitch, speaker_stats, to_mono16, transfer_bounds, trim  # noqa: E402
+from tonelib import ToneJudge, contour, distance, pitch, speaker_stats, syllable_features, to_mono16, transfer_bounds, trim, voiced_seconds, voiced_span  # noqa: E402
 
 REC = DATA / "probes" / "recordings"
 REF = DATA / "probes" / "ref"
@@ -35,7 +35,7 @@ def load(path):
 
 def warm():
     silence = np.zeros(16000, dtype=np.float32)
-    for cls in (SenseVoice, Zipformer, FunAsrNano):
+    for cls in (SenseVoice, Zipformer, ToneZipformer):
         try:
             m = cls()
             m(silence)
@@ -58,7 +58,7 @@ def do_asr(q):
     x = load(q["path"]).astype(np.float32)
     want = [s for s in q["pinyin"].split()]
     out = []
-    for name in ("sensevoice", "zipformer", "funasr-nano"):
+    for name in ("pinyin", "sensevoice", "zipformer"):
         if name not in models:
             out.append({"id": name, "error": failed.get(name, "не загружена")})
             continue
@@ -68,7 +68,7 @@ def do_asr(q):
     out.append({"id": "vosk", "text": q.get("vosk", "")})
     for o in out:
         if "error" not in o:
-            got = hanzi_to_syls(o["text"])
+            got = o["text"] if o["id"] == "pinyin" else hanzi_to_syls(o["text"])
             o["ok"] = [False] * len(want)
             for i, j in align(want, got, same_base):
                 if i is not None and j is not None and same_base(want[i], got[j]) == 0:
@@ -112,25 +112,34 @@ def do_tone(q):
         spans = [(0.0, len(x) / 16000)]
     else:
         spans = transfer_bounds(rx, x, r["bounds"])
+    limit = thr["single" if n_syl == 1 else "word"]
+    curves, secs = [contour(t, f, st, a, b) for a, b in spans], [voiced_seconds(t, f, a, b) for a, b in spans]
     syls = []
     for i, (s, (a, b)) in enumerate(zip(r["syl"], spans)):
-        c = contour(t, f, st, a, b)
+        c = curves[i]
         rc = contour(rt, rf, rs, *r["bounds"][i])
         item = {"syl": s, "span": [round(a, 3), round(b, 3)], "want": int(s[-1])}
         if c is None or rc is None:
             item["error"] = "слог не расслышан"
         else:
-            p = judge.proba(features(c), where(i, n_syl))
+            want = item["want"]
+            p = judge.proba(syllable_features(curves, secs, i), where(i, n_syl), (5, 1, 4) if want == 5 else (1, 2, 3, 4))
             best = max(p, key=p.get)
             item.update(heard=best, p=round(p.get(item["want"], 0), 3), proba={str(k): round(v, 3) for k, v in p.items()}, dist=round(distance(c, rc), 3),
                         me=[round(float(v), 3) for v in c], ref=[round(float(v), 3) for v in rc])
-            item["verdict"] = "ok" if item["p"] >= thr["p"] else "wrong" if p[best] >= thr["sure"] else "unsure"
+            item["verdict"] = "ok" if item["p"] >= limit else "wrong" if p[best] >= thr["sure"] else "unsure"
         syls.append(item)
 
-    def line(tt, ff, s):
-        return [[round(float(a), 3), round(float((12 * np.log2(v) - s["mid"]) / s["range"]), 3)] for a, v in zip(tt, ff) if v > 0]
+    def line(tt, ff, s, spans):
+        """Только голосовая часть слогов: вне их Praat находит «высоту» в шипении и дыхании."""
+        out = []
+        for a, b in spans:
+            g = voiced_span(tt, ff, a, b)
+            if g is not None:
+                out += [[round(float(tt[k]), 3), round(float((12 * np.log2(ff[k]) - s["mid"]) / s["range"]), 3)] for k in g]
+        return out
 
-    return {"syls": syls, "calibrated": n >= 4, "recordings": n, "me_line": line(t, f, st), "ref_line": line(rt, rf, rs), "ref_bounds": r["bounds"],
+    return {"syls": syls, "calibrated": n >= 4, "recordings": n, "me_line": line(t, f, st, spans), "ref_line": line(rt, rf, rs, r["bounds"]), "ref_bounds": r["bounds"],
             "me_len": round(len(x) / 16000, 3), "ref_len": round(len(rx) / 16000, 3)}
 
 
