@@ -96,12 +96,18 @@ export function checkLesson(l, { hsk, spec, second = byPypinyin }) {
     if (!ids.has(d.speaker)) add('error', w, `неизвестный персонаж ${d.speaker}`);
     if (!d.ru?.trim()) add('error', w, 'нет перевода');
     if (han((d.tokens || []).map((t) => t.w).join('')) !== han(d.text)) add('error', w, `разметка слов не складывается в реплику: ${(d.tokens || []).map((t) => t.w).join('|')} / ${d.text}`);
+    if (/[,.!?;:]/.test(d.text)) add('review', w, 'европейская пунктуация вместо китайской: ' + d.text);
     if (/[A-Za-z0-9]/.test(d.text)) add('error', w, 'латиница или цифры в реплике: ' + d.text);
   });
 
   // 2. Пиньинь против двух независимых словарей
   const P = pairs(l), b2 = second(P.map((p) => p.text));
   if (!b2) add('error', 'пиньинь', 'pypinyin недоступен: второй проверки не было');
+  // Официальное чтение слов HSK, разложенное по слогам текста: 多少 duōshao, 朋友 péngyou.
+  const official = (text) => segment(text, (w) => hsk.py?.has(w)).flatMap((w) => {
+    const all = (hsk.py?.get(w) || []).map((p) => mergeEr(w, syllables(p) || [])), n = mergeEr(w, [...w].map(() => 'x1')).length;
+    return Array.from({ length: n }, (_, k) => new Set(w.length > 1 ? all.filter((s) => s.length === n).map((s) => s[k]) : []));
+  });
   stat.syllables = 0; stat.pinyinBoth = 0; stat.pinyinOne = 0;
   P.forEach((p, i) => {
     const me = syllables(p.py);
@@ -110,7 +116,9 @@ export function checkLesson(l, { hsk, spec, second = byPypinyin }) {
     const mine = mergeEr(p.text, me);
     stat.syllables += a.length;
     if (mine.length !== a.length) return add('error', p.where, `слогов ${mine.length}, а иероглифов на ${a.length}: ${p.text} / ${p.py}`);
+    const off = official(p.text);
     mine.forEach((s, k) => {
+      if (off[k]?.has(s) || s === 'yi1' && a[k] === 'yi1' || s === 'bu4' && a[k] === 'bu4') return; // 一 и 不 пишем словарным тоном
       const no = (a[k] !== s) + (b[k] !== s);
       if (!no) return;
       // Оба словаря против: скорее всего ошибка урока. Один против: спор словарей, решает человек.

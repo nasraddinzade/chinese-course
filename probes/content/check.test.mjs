@@ -34,6 +34,14 @@ test('ответ не собирается из слов', () => caught((l) => {
 test('ответа нет среди вариантов', () => caught((l) => { l.exercises[0].answer = '水'; }, /нет среди вариантов/));
 test('без pypinyin проверка не притворяется успешной', () => assert.ok(checkLesson(good(), { hsk, spec, second: () => null }).issues.some((x) => x.level === 'error' && /pypinyin недоступен/.test(x.what))));
 
+test('официальное чтение снимает спор о нейтральном тоне, но не прикрывает ошибку', () => {
+  const h = { ...hsk, py: new Map([['多少', ['duōshao']], ['朋友', ['péngyou']]]) };
+  const say = (w, py) => { const l = good(); l.words.push({ w, py, hsk: 1 }); return checkLesson(l, { hsk: h, spec }).issues.filter((x) => x.where === `слово ${w}` && /слог/.test(x.what)); };
+  assert.equal(say('多少', 'duōshao').length, 0);
+  assert.equal(say('朋友', 'péngyou').length, 0);
+  assert.ok(say('多少', 'duǒshao').some((x) => x.level === 'error'));
+});
+test('европейская пунктуация в реплике', () => caught((l) => { l.dialogue[0].text = '你想喝茶吗?'; }, /пунктуация/, 'review'));
 test('разбор слитного пиньиня', () => {
   assert.deepEqual(syllables('kāfēi'), ['ka1', 'fei1']);
   assert.deepEqual(syllables('xiànzài'), ['xian4', 'zai4']);

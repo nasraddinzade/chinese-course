@@ -29,9 +29,15 @@ export const forms = (w) => w.split(/[|/｜、]/).flatMap((x) => {
 });
 
 export function loadHsk() {
-  const exam = new Map(), exam2 = new Map(), std = new Map(), old = new Map();
-  for (const r of parseCsv(read('bezlant', 'all.csv'))) for (const f of forms(r.simplified)) put(exam, f, lvl(r.level));
+  const exam = new Map(), exam2 = new Map(), std = new Map(), old = new Map(), py = new Map();
+  for (const r of parseCsv(read('bezlant', 'all.csv'))) {
+    const f = forms(r.simplified);
+    for (const x of f) put(exam, x, lvl(r.level));
+    if (f.length === 1) py.set(f[0], [...(py.get(f[0]) || []), r.pinyin]); // официальное чтение: третье мнение при споре словарей
+  }
+  // Счётные слова из грамматической части программы (стр. 383, уровень 1): в списке слов их нет отдельной строкой.
+  for (const x of ['杯']) put(exam, x, 1);
   for (const r of parseCsv(read('fxbin', 'all.csv'))) { for (const f of forms(r.word)) { put(exam2, f, lvl(r.hsk3_level)); if (/\d/.test(r.hsk2_level)) put(old, f, lvl(r.hsk2_level)); } }
   for (const r of parseCsv(read('ivankra', 'hsk30.csv'))) for (const f of forms(r.Simplified)) put(std, f, lvl(r.Level));
-  return { exam, exam2, std, old };
+  return { exam, exam2, std, old, py };
 }
