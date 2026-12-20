@@ -76,6 +76,10 @@ id вида g${b.level}-01 по порядку.`,
     return bad;
   })));
 
+// Номера и порядок задаёт программа, а не модель.
+const dayNo = (d) => { const [a, b] = d.split('.').map(Number); return a * 2 + b; };
+gram.forEach((g, i) => { g.points.sort((a, b) => dayNo(a.day) - dayNo(b.day)); g.points.forEach((p, k) => { p.hsk = i + 1; p.id = `g${i + 1}-${String(k + 1).padStart(2, '0')}`; }); });
+
 // ---- 3. Слова по дням -----------------------------------------------------------------
 const lex = await Promise.all(BLOCKS.map((b, i) => {
   const list = [...words.values()].filter((w) => w.level === b.level).map((w) => w.w), D = days(b), mean = list.length / D.length;
@@ -109,16 +113,44 @@ const lessons = skeleton.lessons.map((l) => ({
   }),
   everyday: skeleton.everyday.filter((e) => e.lesson === l.n && !words.has(e.w)).map(({ w, py, ru }) => ({ w, py, ru, hsk: hsk.exam.get(w) ?? null })),
 }));
-// На что опирается урок: более ранние уроки, чьи слова входят в примеры его грамматики. Считается, а не придумывается.
-const all = [...words.keys()].sort((a, b) => b.length - a.length);
-const cut = (t) => { const out = []; for (let i = 0; i < t.length;) { const w = all.find((x) => t.startsWith(x, i)); if (w) out.push(w); i += w?.length || 1; } return out; };
-const late = [];
-for (const l of lessons) {
-  const from = new Set();
-  for (const p of points.filter((p) => Number(p.day.split('.')[0]) === l.n)) for (const w of new Set(cut(p.example))) { const at = Number(place.get(w).split('.')[0]); if (at < l.n) from.add(at); else if (at > l.n) late.push(`${p.id} (урок ${l.n}): «${w}» только в уроке ${at}`); }
-  l.reliesOn = [...from].sort((a, b) => a - b);
+// ---- 4. Примеры к грамматике только из пройденных слов ---------------------------------
+const names = new Set(skeleton.cast.flatMap((c) => [c.name, c.name.slice(-2)])), bonus = new Map(skeleton.everyday.map((e) => [e.w, e.lesson * 2 + 1]));
+const all = [...new Set([...words.keys(), ...names, ...bonus.keys()])].sort((x, y) => y.length - x.length);
+const when = (w) => (names.has(w) ? 0 : place.has(w) ? dayNo(place.get(w)) : bonus.get(w) ?? Infinity);
+/** Слова примера с днём появления. Составное (我们 = 我 + 们) считается по частям, если они известны раньше. */
+function cut(t) {
+  const out = [];
+  for (let i = 0; i < t.length;) {
+    if (!/\p{Script=Han}/u.test(t[i])) { i++; continue; }
+    const w = all.find((x) => t.startsWith(x, i)) || t[i], parts = w.length > 1 ? Math.max(...[...w].map(when)) : Infinity;
+    out.push({ w, day: Math.min(when(w), parts) }); i += w.length;
+  }
+  return out;
 }
-const plan = { version: 1, source: 'HSK 考试大纲, 2025-11, уровни 1–4', pace: { daysPerLesson: 2, minutesPerDay: 45 }, cast: skeleton.cast, grammar: points.map(({ id, day, pattern, ru, example, lines }) => ({ id, day, hsk: Number(id[1]), pattern, ru, example, official: lines.map((x) => grammar[Number(id[1])][x - 1]) })), deferred: gram.flatMap((g, i) => g.skip.map((s) => ({ hsk: i + 1, why: s.why, official: s.lines.map((x) => grammar[i + 1][x - 1]) }))), lessons };
+const lateIn = (p) => cut(p.example).filter((x) => x.day > dayNo(p.day)).map((x) => x.w);
+await Promise.all(BLOCKS.map(async (b, i) => {
+  const file = path.join(CACHE, `4-examples-${b.level}.json`), done = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const use = () => gram[i].points.forEach((p) => { if (done[p.id]) p.example = done[p.id]; });
+  use();
+  const before = [...place].filter(([, d]) => dayNo(d) < b.from * 2 + 1).map(([w]) => w);
+  for (let k = 1; k <= 4; k++) {
+    const todo = gram[i].points.filter((p) => lateIn(p).length); if (!todo.length) break;
+    const r = await askClaude({ model: 'opus', system: `Ты носитель путунхуа и методист. Для каждой конструкции напиши один короткий естественный пример (4–14 иероглифов), который ясно её показывает. Можно использовать ТОЛЬКО слова, введённые не позже дня этой конструкции, и имена ${[...names].join(' ')}. Фраза должна звучать так, как говорят в жизни.\n${JSON_ONLY}`,
+      user: `ИЗВЕСТНО ДО БЛОКА: ${before.join(' ') || 'ничего'}\n\nСЛОВА ПО ДНЯМ:\n${days(b).map((d) => `${d.id}: ${[...place].filter(([, x]) => x === d.id).map(([w]) => w).join(' ')}`).join('\n')}\n\nКОНСТРУКЦИИ:\n${todo.map((p) => `${p.id} | день ${p.day} | ${p.pattern} (${p.ru}) | прошлый пример «${p.example}» не годится, рано: ${lateIn(p).join(' ')}`).join('\n')}\n\nСхема: {"g${b.level}-01":"пример"}` });
+    const j = parseJson(r.text).json, was = todo.length;
+    for (const p of todo) if (/\p{Script=Han}/u.test(j[p.id] || '') && lateIn({ ...p, example: j[p.id] }).length <= lateIn(p).length) done[p.id] = j[p.id];
+    use(); fs.writeFileSync(file, JSON.stringify(done));
+    console.log(`4-examples-${b.level}, попытка ${k}: было ${was}, осталось ${gram[i].points.filter((p) => lateIn(p).length).length}, ${Math.round(r.ms / 1000)} с`);
+  }
+}));
+
+// На что опирается урок: более ранние уроки, чьи слова входят в примеры его грамматики. Считается, а не придумывается.
+const late = points.filter((p) => lateIn(p).length).map((p) => `${p.id} (день ${p.day}) «${p.example}»: рано ${lateIn(p).join(' ')}`);
+for (const l of lessons) {
+  const from = new Set(points.filter((p) => Number(p.day.split('.')[0]) === l.n).flatMap((p) => cut(p.example)).filter((x) => place.has(x.w)).map((x) => Number(place.get(x.w).split('.')[0])).filter((n) => n < l.n));
+  l.reliesOn = [...from].sort((x, y) => x - y);
+}
+const plan = { version: 1, source: 'HSK 考试大纲, 2025-11, уровни 1–4', pace: { daysPerLesson: 2, minutesPerDay: 45 }, cast: skeleton.cast, grammar: points.map(({ id, day, hsk: h, pattern, ru, example, lines }) => ({ id, day, hsk: h, pattern, ru, example, official: lines.map((x) => grammar[h][x - 1]) })), deferred: gram.flatMap((g, i) => g.skip.map((s) => ({ hsk: i + 1, why: s.why, official: s.lines.map((x) => grammar[i + 1][x - 1]) }))), lessons };
 fs.writeFileSync(OUT, JSON.stringify(plan, null, 1) + '\n');
 console.log('уроков', lessons.length, 'слов', place.size, 'из', words.size, 'расставлено программой', auto.size, '| конструкций', points.length, '| бытовых', lessons.reduce((a, l) => a + l.everyday.length, 0), '| примеры со словами из будущих уроков', late.length);
 late.slice(0, 15).forEach((x) => console.log('  ', x));

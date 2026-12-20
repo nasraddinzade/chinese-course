@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkLesson, syllables, byPypinyin, segment } from './check.mjs';
-import { classify, cleanEnv, parseJson } from './claude.mjs';
+import fs from 'node:fs';
+import { classify, cleanEnv, parseJson, systemFile } from './claude.mjs';
 import { forms, parseCsv } from './hsk.mjs';
 
 const spec = { level: 1, known: '你 我 好 喝 一 是 不 吗', grammar: ['想 + глагол'] };
@@ -56,6 +57,11 @@ test('разбивка по словарю и формы записи', () => {
   assert.deepEqual(forms('爸爸|爸'), ['爸爸', '爸']);
   assert.deepEqual(forms('有（一）点儿'), ['有点儿', '有一点儿']);
   assert.deepEqual(parseCsv('a,b\n"x, ""y""",2\n'), [{ a: 'x, "y"', b: '2' }]);
+});
+test('claude: у параллельных запросов разные файлы инструкций', () => {
+  const f = ['один', 'два', 'три'].map(systemFile);
+  assert.deepEqual(f.map((x) => fs.readFileSync(x, 'utf8')), ['один', 'два', 'три']);
+  f.forEach((x) => fs.unlinkSync(x));
 });
 test('claude: лимит отличается от входа и от временной ошибки, чужие ключи не проходят', () => {
   const lim = classify('Claude usage limit reached|1900000000');

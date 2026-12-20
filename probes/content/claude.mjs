@@ -35,11 +35,18 @@ export function classify(message) {
   return new ClaudeError('error', 'Ошибка Claude Code: ' + msg.slice(0, 300));
 }
 
+let seq = 0;
+/** Инструкция в своём файле у каждого запроса: с общим именем параллельные запросы читали чужую инструкцию. */
+export function systemFile(text) {
+  fs.mkdirSync(WORK_DIR, { recursive: true });
+  const f = path.join(WORK_DIR, `system-${process.pid}-${++seq}.txt`);
+  fs.writeFileSync(f, text);
+  return f;
+}
+
 /** Один запрос. Возвращает { text, usage, ms, limits }. */
 export function askClaude({ system, user, model = 'opus', effort = 'medium' }) {
-  fs.mkdirSync(WORK_DIR, { recursive: true });
-  const sys = path.join(WORK_DIR, `system-${process.pid}-${model}.txt`);
-  fs.writeFileSync(sys, system);
+  const sys = systemFile(system);
   const args = ['-p', '--model', model, '--effort', effort, '--no-session-persistence', '--system-prompt-file', sys, '--tools', '',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disable-slash-commands', '--setting-sources', '',
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
