@@ -54,8 +54,24 @@ def ref(key):
     return r, ref_f0[key]
 
 
+def read_voice(path):
+    """Запись или понятная причина, почему её нельзя разбирать. На тишине модели придумывают слова, поэтому их не спрашиваем."""
+    try:
+        x = load(path)
+    except sf.LibsndfileError:
+        return None, "Запись не читается. Попробуйте ещё раз."
+    if len(x) < 16000 * 0.15:
+        return None, "Запись слишком короткая."
+    if np.abs(x).max() < 0.01:
+        return None, "Почти тишина: проверьте микрофон и скажите громче."
+    return x, None
+
+
 def do_asr(q):
-    x = load(q["path"]).astype(np.float32)
+    x, bad = read_voice(q["path"])
+    if bad:
+        return {"error": bad}
+    x = x.astype(np.float32)
     want = [s for s in q["pinyin"].split()]
     out = []
     for name in ("pinyin", "sensevoice", "zipformer"):
@@ -96,9 +112,10 @@ def do_tone(q):
         judge = ToneJudge(json.loads((DATA / "probes" / "tones" / "judge.json").read_text(encoding="utf-8")))
     thr = json.loads((DATA / "probes" / "tones" / "summary.json").read_text(encoding="utf-8"))["thresholds"]
     r, (rx, rt, rf) = ref(q["ref"])
-    x = trim(load(q["path"]))
-    if len(x) < 16000 * 0.15 or np.abs(x).max() < 0.01:
-        return {"error": "Почти тишина: запись слишком тихая или короткая."}
+    x, bad = read_voice(q["path"])
+    if bad:
+        return {"error": bad}
+    x = trim(x)
     t, f = pitch(x)
     if (f > 0).sum() < 8:
         return {"error": "Голос не найден: скажите чуть громче и ближе к микрофону."}
@@ -113,6 +130,8 @@ def do_tone(q):
     else:
         spans = transfer_bounds(rx, x, r["bounds"])
     limit = thr["single" if n_syl == 1 else "word"]
+    heard = models["pinyin"](x.astype(np.float32)) if "pinyin" in models else []
+    second = [int(s[-1]) for s in heard] if len(heard) == n_syl else [None] * n_syl  # второй судья: слушает звук, а не высоту
     curves, secs = [contour(t, f, st, a, b) for a, b in spans], [voiced_seconds(t, f, a, b) for a, b in spans]
     syls = []
     for i, (s, (a, b)) in enumerate(zip(r["syl"], spans)):
@@ -127,7 +146,10 @@ def do_tone(q):
             best = max(p, key=p.get)
             item.update(heard=best, p=round(p.get(item["want"], 0), 3), proba={str(k): round(v, 3) for k, v in p.items()}, dist=round(distance(c, rc), 3),
                         me=[round(float(v), 3) for v in c], ref=[round(float(v), 3) for v in rc])
-            item["verdict"] = "ok" if item["p"] >= limit else "wrong" if p[best] >= thr["sure"] else "unsure"
+            item["second"] = second[i]
+            # «Неверно» только когда согласны оба судьи и голос уже знаком: одиночный судья слишком часто ругает зря.
+            agree = second[i] is not None and second[i] != want
+            item["verdict"] = "ok" if item["p"] >= limit else "wrong" if agree and n >= 4 else "unsure"
         syls.append(item)
 
     def line(tt, ff, s, spans):

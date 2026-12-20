@@ -27,6 +27,11 @@ for key in ("w11", "w22", "w33", "w42", "w44"):  # одна и та же зап�
     y = trim(x)
     off = np.argmax(np.correlate(x, y[:4000], "valid")) / sr
     got = transfer_bounds(x, y, r["bounds"])
-    worst = max(worst, *(abs(a - off - b) for p, q in zip(np.array(r["bounds"]), got) for a, b in zip(p, q)))
+    want = [b - off for pair in r["bounds"] for b in pair]
+    flat = [b for pair in got for b in pair]
+    # Последняя граница Kokoro захватывает тишину после слова, а в обрезанной записи её нет: там сверяем с концом записи.
+    want[-1] = min(want[-1], len(y) / sr)
+    assert abs(want[-1] - flat[-1]) < 0.12, f"{key}: конец слова разошёлся"
+    worst = max(worst, *(abs(a - b) for a, b in zip(want[:-1], flat[:-1])))
 assert worst < 0.06, f"границы одинаковых записей разошлись на {worst * 1000:.0f} мс"
 print("ok, худшее расхождение границ", round(worst * 1000), "мс")

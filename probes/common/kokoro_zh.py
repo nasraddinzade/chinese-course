@@ -21,6 +21,9 @@ from pinyin import base, tone  # noqa: E402
 
 DIR = DATA / "models" / "kokoro-v1.1-zh"
 FRAME = 600 / 24000
+# Длительности модели отстают от звука: сама библиотека kokoro вычитает те же 3 кадра, когда считает время английских слов.
+# Проверено на 83 смычках (t, d, k…): без поправки граница стоит на 40 мс позже середины паузы.
+LAG = 3 * FRAME
 
 
 def phonemes(syl):
@@ -55,6 +58,9 @@ class Kokoro:
     @torch.no_grad()
     def say(self, parts, voice="zf_001", speed=1.0):
         """parts — слоги и знаки препинания: ["ni2", "hao3", "!"]. Возвращает (звук 24 кГц, границы слогов в секундах)."""
+        if speed < 1:
+            # Замер (tts/short_words.py): на 0.9 и ниже модель приписывает перед словом лишний слог в 60–98 % случаев.
+            raise ValueError("Kokoro: темп ниже 1.0 портит начало слова, замедляйте готовый звук")
         if voice not in self.packs:
             self.packs[voice] = torch.load(DIR / "voices" / f"{voice}.pt", weights_only=True)
         ps, spans = "", []
@@ -65,4 +71,4 @@ class Kokoro:
             ps += s
         o = self.model(ps, self.packs[voice][len(ps) - 1], speed, return_output=True)
         c = torch.cumsum(o.pred_dur, 0).tolist()  # c[0] — начальная тишина, c[k] — конец k-го знака
-        return o.audio.numpy(), [(c[a] * FRAME, c[b] * FRAME) for a, b in spans]
+        return o.audio.numpy(), [(max(0.0, c[a] * FRAME - LAG), c[b] * FRAME - LAG) for a, b in spans]

@@ -142,55 +142,57 @@ def distance(a, b):
 # ---- Границы слогов: перенос с диктора на ученика -------------------------------------------
 
 
-def mfcc(x, sr=16000):
-    m = parselmouth.Sound(x, sr).to_mfcc(number_of_coefficients=12, window_length=0.025, time_step=STEP)
-    a = m.to_array()[1:]  # без энергии: громкость у ученика своя
-    a = (a - a.mean(1, keepdims=True)) / (a.std(1, keepdims=True) + 1e-6)
-    return m.xs(), a.T
+def speech_span(x, sr=16000, db=-32):
+    """Где в записи речь, в секундах: по энергии, без одиночных щелчков короче 40 мс."""
+    n = int(sr * STEP)
+    e = np.sqrt((x[: len(x) // n * n].reshape(-1, n) ** 2).mean(1) + 1e-12)
+    on = np.convolve(e > np.percentile(e, 98) * 10 ** (db / 20), np.ones(5) / 5, "same") > 0.5
+    k = np.flatnonzero(on)
+    return (0.0, len(x) / sr) if not len(k) else (k[0] * STEP, (k[-1] + 1) * STEP)
+
+
+def frames(x, a, b, sr=16000):
+    """MFCC, их изменение и громкость на отрезке речи; нормировка по говорящему."""
+    y = x[max(0, int((a - 0.02) * sr)) : int((b + 0.02) * sr)]
+    m = parselmouth.Sound(y, sr).to_mfcc(number_of_coefficients=12, window_length=0.025, time_step=STEP)
+    f = m.to_array()
+    d = np.gradient(f, axis=1)
+    z = lambda q: (q - q.mean(1, keepdims=True)) / (q.std(1, keepdims=True) + 1e-6)
+    return m.xs() + max(0.0, a - 0.02), np.concatenate([z(f), 0.5 * z(d)]).T
 
 
 def transfer_bounds(ref_x, usr_x, bounds):
-    """Границы слогов диктора (секунды) → границы в записи ученика через DTW по MFCC.
+    """Границы слогов диктора (секунды) → границы в записи ученика через DTW.
 
-    Тишина вокруг слова диктора отрезается: иначе ей пришлось бы найти пару в речи ученика,
-    и начало первого слога уезжало (видно на одинаковых записях, см. test_tonelib.py)."""
-    cut = max(0.0, bounds[0][0] - 0.03)
-    ref_x = ref_x[int(cut * 16000) : int((bounds[-1][1] + 0.03) * 16000)]
-    bounds = [(s - cut, e - cut) for s, e in bounds]
-    tr, A = mfcc(ref_x)
-    tu, B = mfcc(usr_x)
-    C = cdist(A, B, "cosine")
+    Обе записи сначала обрезаются до речи и сопоставляются от начала до конца. Прежний вариант позволял
+    бесплатно пропустить края и на другом голосе терял первый или последний слог."""
+    ra, rb = speech_span(ref_x)
+    ra, rb = max(ra, bounds[0][0] - 0.08), min(rb, bounds[-1][1] + 0.05)
+    ua, ub = speech_span(usr_x)
+    tr, A = frames(ref_x, ra, rb)
+    tu, B = frames(usr_x, ua, ub)
+    C = cdist(A, B, "euclidean") / np.sqrt(A.shape[1])
     n, m = C.shape
     D = np.full((n + 1, m + 1), np.inf)
-    D[0, :] = 0  # ученик мог начать не сразу: тишина в начале бесплатна
+    D[0, 0] = 0
     for i in range(1, n + 1):
-        row, prev = D[i], D[i - 1]
+        row, prev, c = D[i], D[i - 1], C[i - 1]
         for j in range(1, m + 1):
-            row[j] = C[i - 1, j - 1] + min(prev[j - 1], prev[j] + 0.1, row[j - 1] + 0.1)
-    i, j = n, int(np.argmin(D[n, 1:])) + 1  # и в конце тоже
-    first, last = {}, {}
+            row[j] = min(prev[j - 1] + 1.5 * c[j - 1], prev[j] + c[j - 1], row[j - 1] + c[j - 1])
+    i, j, hit = n, m, {}
     while i > 0 and j > 0:
-        first[i - 1] = j - 1
-        last.setdefault(i - 1, j - 1)
-        k = int(np.argmin([D[i - 1, j - 1], D[i - 1, j] + 0.1, D[i, j - 1] + 0.1]))
-        if k == 0:
-            i, j = i - 1, j - 1
-        elif k == 1:
-            i -= 1
-        else:
-            j -= 1
-    out = []
-    for s, e in bounds:
-        a = int(np.argmin(abs(tr - s)))
-        b = int(np.argmin(abs(tr - e)))
-        out.append((float(tu[first.get(a, 0)]), float(tu[last.get(b, m - 1)])))
-    return out
+        hit.setdefault(i - 1, []).append(j - 1)
+        k = int(np.argmin([D[i - 1, j - 1] + 1.5 * C[i - 1, j - 1], D[i - 1, j] + C[i - 1, j - 1], D[i, j - 1] + C[i - 1, j - 1]]))
+        i, j = (i - 1, j - 1) if k == 0 else (i - 1, j) if k == 1 else (i, j - 1)
+    at = lambda s: float(tu[int(np.mean(hit.get(int(np.argmin(abs(tr - s))), [0])))])
+    cuts = [ua] + [at(bounds[q][0]) for q in range(1, len(bounds))] + [ub]
+    return [(cuts[q], max(cuts[q] + 0.02, cuts[q + 1])) for q in range(len(bounds))]
 
 
 def trim(x, sr=16000, db=-40):
     """Срезает тишину по краям, оставляя по 60 мс."""
     n = int(sr * 0.02)
-    if len(x) < n * 4:
+    if len(x) < n * 4 or not np.any(x):
         return x
     e = np.sqrt(np.convolve(x**2, np.ones(n) / n, "same"))
     on = np.flatnonzero(e > e.max() * 10 ** (db / 20))

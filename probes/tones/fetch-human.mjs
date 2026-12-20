@@ -16,6 +16,10 @@ for (const s of SYL) for (const t of [1, 2, 3, 4]) {
   jobs.push([`${DAV}${s}${t}.mp3`, `davin/${s}${t}.mp3`]);
 }
 const count = {};
+// Слова страницы тонов: диктор там тоже живой.
+for (const it of JSON.parse(fs.readFileSync(new URL('./items.json', import.meta.url), 'utf8'))) {
+  if (it.syl.length === 2 && have.has(`64k/hsk/cmn-${it.text}.mp3`)) jobs.push([`${CMN}hsk/cmn-${encodeURIComponent(it.text)}.mp3`, `yue/${it.text}.mp3`]);
+}
 for (const r of parseCsv(fs.readFileSync(path.join(DATA_DIR, 'hsk/fxbin/all.csv'), 'utf8'))) {
   if (!/^\p{Script=Han}{2}$/u.test(r.word) || /[一不儿]/.test(r.word) || Number(r.hsk3_level[0]) > 5 || !have.has(`64k/hsk/cmn-${r.word}.mp3`)) continue;
   const s = syllables(r.pinyin); if (s?.length !== 2) continue;

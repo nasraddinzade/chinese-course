@@ -3,7 +3,8 @@
 Первая версия проверялась на одиночных слогах Kokoro и показала 67 %. Виноват оказался контроль: вне фразы
 Kokoro сам путает тоны (первый у него падает). Поэтому эталон правды здесь — живые носители:
   слоги  — два диктора (chen, davin); судья учится на одном и проверяется на другом, и наоборот;
-  слова  — третий диктор (yue), 361 двусложное слово; проверка на словах, которых судья не видел.
+  слова  — третий диктор (yue), 361 двусложное слово, и Kokoro там, где его тоны подтвердила другая модель;
+           так же накрест: учимся на одном голосе, проверяем на другом.
 Неверный тон = та же запись, но требуется другой тон. Плюс помехи: шум и сжатый размах («робкий новичок»).
 
 Пишет judge.json (параметры судьи), summary.json (цифры и пороги), web/ (кривые и звук для страницы).
@@ -51,6 +52,20 @@ def words():
     if not out:
         sys.exit("Нет эталонов слов: сначала word_refs.py")
     return sorted(out, key=lambda i: i["word"])
+
+
+def synth_words():
+    """Второй голос для слов: Kokoro. Берутся только слова, где независимая пиньинь-модель слышит заявленные тоны:
+    сам по себе синтез эталоном быть не может, этому научила первая версия проверки."""
+    z, out, total = ToneZipformer(4), [], 0
+    for f in sorted(D.glob("wordref*.npy")):
+        for w in np.load(f, allow_pickle=True):
+            total += 1
+            h = z(w["ref"])
+            if [tone(a) for a in h] == [tone(a) for a in w["syl"]]:
+                out.append({"voice": "zf_001", "word": w["w"], "syl": w["syl"], "bounds": w["bounds"], "x": w["ref"].astype(np.float64)})
+    print(f"слов Kokoro с подтверждёнными тонами: {len(out)} из {total}")
+    return out
 
 
 def analyse(items, degrade=None):
@@ -174,11 +189,11 @@ def transplant(items, rows):
     return out
 
 
-def transplant_test(items, rows, folds, thr):
+def transplant_test(items, rows, judge, thr):
     """Что скажут судьи: наш (по высоте), пиньинь-модель (по звуку) и оба вместе."""
     z, res = ToneZipformer(4), {}
     for kind, its in transplant(items, rows).items():
-        te = {(r["n"], r["i"]): r for j, (tr, _, _) in enumerate(folds) for r in judge_rows(fit(tr), [q for q in analyse(its) if q["n"] % 2 == 1 - j])}
+        te = {(r["n"], r["i"]): r for r in judge_rows(judge, analyse(its))}
         c = {"n": 0, "pitch": 0, "pinyin": 0, "both": 0, "any": 0, "pinyin_heard_new": 0}
         for it in its:
             h = z(it["x"].astype(np.float32))
@@ -198,10 +213,10 @@ def transplant_test(items, rows, folds, thr):
 
 
 def main():
-    chen, davin, yue = singles("chen"), singles("davin"), words()
-    rc, rd, ry = analyse(chen), analyse(davin), analyse(yue)
-    half = lambda rows, k: [r for r in rows if r["n"] % 2 == k]
-    sets = {"single": [(rc, davin, rd), (rd, chen, rc)], "word": [(half(ry, 0), yue, half(ry, 1)), (half(ry, 1), yue, half(ry, 0))]}
+    chen, davin, yue, kok = singles("chen"), singles("davin"), words(), synth_words()
+    rc, rd, ry, rk = analyse(chen), analyse(davin), analyse(yue), analyse(kok)
+    # Всегда чужой голос: судья учится на одном человеке и проверяется на другом, как это будет с учеником.
+    sets = {"single": [(rc, davin, rd), (rd, chen, rc)], "word": [(rk, yue, ry), (ry, kok, rk)]}
 
     # Порог на вероятность: 5 % верных тонов под сомнением. Отдельно для слогов и слов, по перекрёстной проверке.
     clean = {k: [x for tr, _, te in v for x in judge_rows(fit(tr), te)] for k, v in sets.items()}
@@ -212,13 +227,13 @@ def main():
             rows = []
             for j, (tr, items, _) in enumerate(v):
                 te = analyse(items, deg)
-                rows += judge_rows(fit(tr), te if k == "single" else half(te, 1 - j))
+                rows += judge_rows(fit(tr), te)
             tests[f"{k}_{name}"] = rates(rows, thr[k])
-    moved = transplant_test(yue, ry, sets["word"], thr["word"])
+    moved = transplant_test(yue, ry, fit(rk), thr["word"])
     ref = by_reference(rd, rc)
     pin = {"single": by_pinyin_model(chen + davin), "word": by_pinyin_model(yue)}
 
-    judge = ToneJudge({**fit(rc + rd).p, **fit(ry).p})  # у слогов и слов разные признаки
+    judge = ToneJudge({**fit(rc + rd).p, **fit(ry + rk).p})  # у слогов и слов разные признаки
     (D / "judge.json").write_text(json.dumps(judge.p), encoding="utf-8")
     summary = {"thresholds": {**{k: round(v, 4) for k, v in thr.items()}, "sure": 0.8}, "tests": tests, "reference": ref, "pinyin_model": pin, "transplant": moved}
     web = D / "web"
