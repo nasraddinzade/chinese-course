@@ -9,6 +9,7 @@
 import numpy as np
 import parselmouth
 from scipy.fft import dct
+from scipy.signal import butter, sosfiltfilt
 from scipy.spatial.distance import cdist
 
 STEP = 0.01  # шаг контура, с
@@ -22,6 +23,20 @@ def to_mono16(x, sr):
     if sr != 16000:
         x = parselmouth.Sound(x, sr).resample(16000, 50).values[0]
     return x
+
+
+def clean(x, sr=16000):
+    """Запись с микрофона → звук для анализа: без гула и толчка при включении, с обычной громкостью.
+
+    На записях ученика первые 0,7 с занимал затухающий низкий гул громче самой речи, и он считался первым слогом.
+    Ниже 75 Гц в речи ничего нужного нет. Громкость берётся по речи (95-й процентиль), а не по пику: пик даёт щелчок клавиши."""
+    x = np.asarray(x, dtype=np.float64)
+    if len(x) < sr // 10 or not np.any(x):
+        return x
+    y = sosfiltfilt(butter(4, 75, "highpass", fs=sr, output="sos"), x - np.median(x))
+    n = sr // 50
+    e = np.sqrt((y[: len(y) // n * n].reshape(-1, n) ** 2).mean(1))
+    return np.clip(y * 0.1 / max(np.percentile(e, 95), 1e-5), -1, 1)
 
 
 def pitch(x, sr=16000):
@@ -142,13 +157,34 @@ def distance(a, b):
 # ---- Границы слогов: перенос с диктора на ученика -------------------------------------------
 
 
-def speech_span(x, sr=16000, db=-32):
-    """Где в записи речь, в секундах: по энергии, без одиночных щелчков короче 40 мс."""
+def speech_span(x, sr=16000):
+    """Где в записи речь, в секундах.
+
+    Ядро — громкие участки с голосом (есть высота) длиннее 60 мс: щелчок клавиши короче, а гул и шум без высоты.
+    От ядра края расширяются, пока звук слышен над шумом: так не теряются глухие x, sh, t в начале слога."""
     n = int(sr * STEP)
     e = np.sqrt((x[: len(x) // n * n].reshape(-1, n) ** 2).mean(1) + 1e-12)
-    on = np.convolve(e > np.percentile(e, 98) * 10 ** (db / 20), np.ones(5) / 5, "same") > 0.5
-    k = np.flatnonzero(on)
-    return (0.0, len(x) / sr) if not len(k) else (k[0] * STEP, (k[-1] + 1) * STEP)
+    e = 20 * np.log10(np.convolve(e, np.ones(3) / 3, "same") + 1e-9)
+    t, f = pitch(x, sr)
+    if not len(t) or not (f > 0).any():
+        return 0.0, len(x) / sr
+    voiced = np.interp((np.arange(len(e)) + 0.5) * STEP, t, (f > 0).astype(float)) > 0.5
+    top = np.percentile(e[voiced], 90) if voiced.any() else e.max()
+    core = np.flatnonzero(voiced & (e > top - 18))
+    if not len(core):
+        return 0.0, len(x) / sr
+    runs = [g for g in np.split(core, np.flatnonzero(np.diff(core) > 3) + 1) if len(g) >= 6]
+    if not runs:
+        return 0.0, len(x) / sr
+    a, b = runs[0][0], runs[-1][-1]
+    quiet = np.concatenate([e[: max(0, a - 25)], e[b + 25 :]])
+    floor = max(top - 32, (np.percentile(quiet, 75) + 6) if len(quiet) > 10 else -200)
+    lo, hi = max(0, a - 25), min(len(e) - 1, b + 15)  # согласная перед гласной не длиннее четверти секунды
+    while a > lo and e[a - 1] > floor:
+        a -= 1
+    while b < hi and e[b + 1] > floor:
+        b += 1
+    return a * STEP, (b + 1) * STEP
 
 
 def frames(x, a, b, sr=16000):

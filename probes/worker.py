@@ -18,7 +18,7 @@ import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
 from asr import DATA, SenseVoice, ToneZipformer, Zipformer  # noqa: E402
 from pinyin import align, hanzi_to_syls, same_base  # noqa: E402
-from tonelib import ToneJudge, contour, distance, pitch, speaker_stats, syllable_features, to_mono16, transfer_bounds, trim, voiced_seconds, voiced_span  # noqa: E402
+from tonelib import ToneJudge, clean, contour, distance, pitch, speaker_stats, speech_span, syllable_features, to_mono16, transfer_bounds, voiced_seconds, voiced_span  # noqa: E402
 
 REC = DATA / "probes" / "recordings"
 REF = DATA / "probes" / "ref"
@@ -64,14 +64,20 @@ def read_voice(path):
         return None, "Запись слишком короткая."
     if np.abs(x).max() < 0.01:
         return None, "Почти тишина: проверьте микрофон и скажите громче."
-    return x, None
+    return clean(x), None
+
+
+def cut(x):
+    """Только речь, с запасом 150 мс по краям."""
+    a, b = speech_span(x)
+    return x[int(max(0, a - 0.15) * 16000) : int((b + 0.15) * 16000)]
 
 
 def do_asr(q):
     x, bad = read_voice(q["path"])
     if bad:
         return {"error": bad}
-    x = x.astype(np.float32)
+    x = cut(x).astype(np.float32)
     want = [s for s in q["pinyin"].split()]
     out = []
     for name in ("pinyin", "sensevoice", "zipformer"):
@@ -97,7 +103,7 @@ def speaker(session):
     """Середина и размах голоса ученика по всем его записям тонов."""
     f0 = []
     for p in sorted((REC / session).glob("*.wav"))[-60:]:
-        f0.append(pitch(trim(load(p)))[1])
+        f0.append(pitch(cut(clean(load(p))))[1])
     s = speaker_stats(f0)
     return s, len(f0)
 
@@ -115,7 +121,7 @@ def do_tone(q):
     x, bad = read_voice(q["path"])
     if bad:
         return {"error": bad}
-    x = trim(x)
+    x = cut(x)
     t, f = pitch(x)
     if (f > 0).sum() < 8:
         return {"error": "Голос не найден: скажите чуть громче и ближе к микрофону."}
@@ -170,16 +176,21 @@ def do_tone(q):
             "me_len": round(len(x) / 16000, 3), "ref_len": round(len(rx) / 16000, 3)}
 
 
-t0 = time.perf_counter()
-if "--no-asr" not in sys.argv:
-    warm()
-print(json.dumps({"ready": True, "models": list(models), "failed": failed, "load_s": round(time.perf_counter() - t0, 1)}, ensure_ascii=False), flush=True)
-for raw in sys.stdin:
-    if not raw.strip():
-        continue
-    q = json.loads(raw)
-    try:
-        res = {"asr": do_asr, "tone": do_tone}[q["cmd"]](q)
-    except Exception as e:
-        res = {"error": f"{type(e).__name__}: {e}"[:300]}
-    print(json.dumps({"id": q["id"], **res}, ensure_ascii=False), flush=True)
+def main():
+    t0 = time.perf_counter()
+    if "--no-asr" not in sys.argv:
+        warm()
+    print(json.dumps({"ready": True, "models": list(models), "failed": failed, "load_s": round(time.perf_counter() - t0, 1)}, ensure_ascii=False), flush=True)
+    for raw in sys.stdin:
+        if not raw.strip():
+            continue
+        q = json.loads(raw)
+        try:
+            res = {"asr": do_asr, "tone": do_tone}[q["cmd"]](q)
+        except Exception as e:
+            res = {"error": f"{type(e).__name__}: {e}"[:300]}
+        print(json.dumps({"id": q["id"], **res}, ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()
