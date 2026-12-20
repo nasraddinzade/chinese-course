@@ -1,0 +1,19 @@
+{
+  "name": "chinese-course",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Локальное приложение для изучения китайского с нуля до бытового разговорного уровня",
+  "scripts": {
+    "probes": "node probes/server.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "jsonrepair": "^3.15.0",
+    "pinyin-pro": "^3.29.5",
+    "vosk-browser": "^0.0.8"
+  }
+}
