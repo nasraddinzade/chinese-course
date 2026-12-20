@@ -147,9 +147,14 @@ def do_tone(q):
             item.update(heard=best, p=round(p.get(item["want"], 0), 3), proba={str(k): round(v, 3) for k, v in p.items()}, dist=round(distance(c, rc), 3),
                         me=[round(float(v), 3) for v in c], ref=[round(float(v), 3) for v in rc])
             item["second"] = second[i]
+            # Замер (summary.json, transplant): в словах ошибку лучше слышит пиньинь-модель, в одиночных слогах — высота.
             # «Неверно» только когда согласны оба судьи и голос уже знаком: одиночный судья слишком часто ругает зря.
-            agree = second[i] is not None and second[i] != want
-            item["verdict"] = "ok" if item["p"] >= limit else "wrong" if agree and n >= 4 else "unsure"
+            sandhi = want == 2 and second[i] == 3 and i + 1 < n_syl and r["syl"][i + 1][-1] == "3"  # 你好 она пишет по словарю
+            against = second[i] is not None and second[i] != want and want != 5 and not sandhi
+            by_pitch = item["p"] < limit
+            item["verdict"] = "wrong" if by_pitch and against and n >= 4 else "unsure" if by_pitch or (against and n_syl > 1) else "ok"
+            if against and not by_pitch:
+                item["heard"] = second[i]
         syls.append(item)
 
     def line(tt, ff, s, spans):

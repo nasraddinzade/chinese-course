@@ -25,7 +25,7 @@ for key in ("w11", "w22", "w33", "w42", "w44"):  # одна и та же зап�
     x, s = sf.read(DATA / "probes/ref" / r["file"])
     x = to_mono16(x, s)
     y = trim(x)
-    off = np.argmax(np.correlate(x, y[:4000], "valid")) / sr
+    off = (y.__array_interface__["data"][0] - x.__array_interface__["data"][0]) / x.itemsize / sr  # y — срез x, сдвиг известен точно
     got = transfer_bounds(x, y, r["bounds"])
     want = [b - off for pair in r["bounds"] for b in pair]
     flat = [b for pair in got for b in pair]
