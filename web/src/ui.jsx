@@ -1,6 +1,6 @@
 // Общие детали интерфейса: горячие клавиши, кнопка звука, карточка слова, показ текста по настройкам.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Script, toggles } from '@pack/web.jsx';
+import { Script, soundNote, toggles } from '@pack/web.jsx';
 import { api } from './api.js';
 import { play, stop } from './audio.js';
 
@@ -70,7 +70,7 @@ export function WordCard({ token, from, close }) {
     <button className="x" onClick={close} aria-label="Закрыть">×</button>
     <div className="wordhead"><Script text={w.text || w.w} tokens={[{ ...(w.tokens?.[0] || token), ...(w.tokens?.length > 1 ? { py: w.py } : {}) }]} size="xl" show={{ script: true, reading: true, colors: true }} />{w.audio && <Speaker audio={w.audio} big rate={1} label="Прослушать слово" />}</div>
     <p className="mean">{w.ru}</p>{token.ru && w.ru !== token.ru && <p className="soft">Здесь: {token.ru}</p>}
-    {token.say && <p className="soft">В этой фразе звучит как <b className="py">{token.say.map((s) => s.py).join(' ')}</b>: соседние тоны меняют друг друга.</p>}
+    {token.say && <p className="soft">{soundNote([token])}</p>}
     <p className="tags">{[w.pos, w.level].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</p>
     {(w.example || from) && <div className="ex"><Phrase x={w.example || from} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={(w.example || from).audio} /><p className="soft">{(w.example || from).ru}</p></div>}
     {error && <p className="soft">Подробностей об этом слове пока нет.</p>}

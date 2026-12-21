@@ -4,7 +4,7 @@ const KEYS = [['Пробел', 'послушать или показать'], ['
 export default function Settings() {
   const { settings: s, setSettings } = useApp(), opt = (k, list) => <div className="seg" role="group">{list.map(([v, t]) => <button key={v} aria-pressed={s[k] === v} onClick={() => setSettings({ [k]: v })}>{t}</button>)}</div>;
   return <section><h1>Настройки</h1>
-    <h3>Длина занятия</h3>{opt('minutes', [[30, '30 минут'], [45, '45 минут'], [60, '60 минут']])}<p className="soft">В коротком занятии нет тренировки тонов. Новый материал дня не сокращается.</p>
+    <h3>Занятие</h3>{opt('minutes', [[45, 'Полное, около 45 минут'], [30, 'Короче, без тренировки тонов']])}<p className="soft">Новый материал дня не сокращается ни в одном режиме.</p>
     <h3>Повторений в день, не больше</h3>{opt('reviewCap', [[20, '20'], [40, '40'], [60, '60']])}<p className="soft">Лишнее после пропуска раскладывается по следующим дням.</p>
     <h3>Скорость звука</h3>{opt('speed', [[0.75, '0,75'], [1, '1,0']])}
     <h3>Оформление</h3>{opt('theme', [['auto', 'Как в системе'], ['light', 'Светлое'], ['dark', 'Тёмное']])}
