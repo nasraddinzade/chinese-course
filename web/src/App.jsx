@@ -1,0 +1,42 @@
+import { Component, useCallback, useEffect, useMemo, useState } from 'react';
+import { Mark, drills } from '@pack/web.jsx';
+import { api } from './api.js';
+import { stop } from './audio.js';
+import { AppCtx, Loading, WordCard } from './ui.jsx';
+import Today from './screens/Today.jsx';
+import Session from './screens/Session.jsx';
+import Course from './screens/Course.jsx';
+import Lesson from './screens/Lesson.jsx';
+import Points from './screens/Points.jsx';
+import Trainer from './screens/Trainer.jsx';
+import Progress from './screens/Progress.jsx';
+import Settings from './screens/Settings.jsx';
+import Review from './steps/Review.jsx';
+
+const NAV = [['/', 'Сегодня'], ['/course', 'Курс'], ['/points', 'Грамматика'], ['/tones', drills.title], ['/review', 'Повторение'], ['/progress', 'Успехи'], ['/settings', 'Настройки']];
+const here = () => location.hash.replace(/^#/, '') || '/';
+
+/** Ошибка в одном экране не должна прятать всё приложение. */
+class Guard extends Component {
+  state = { e: null };
+  static getDerivedStateFromError(e) { return { e }; }
+  render() { return this.state.e ? <div className="msg err" role="alert"><p>Экран сломался: {this.state.e.message}</p><p>Место в занятии сохранено.</p><button onClick={() => location.reload()}>Обновить страницу</button></div> : this.props.children; }
+}
+
+export default function App() {
+  const [path, setPath] = useState(here), [state, setState] = useState(null), [error, setError] = useState(''), [word, setWord] = useState(null);
+  const load = useCallback(() => api('/state').then((s) => { setState(s); setError(''); }, (e) => setError(e.message)), []);
+  useEffect(() => { load(); const f = () => { stop(); setWord(null); setPath(here()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [load]);
+  const settings = state?.settings, theme = settings?.theme;
+  useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'), f = () => { document.documentElement.dataset.theme = theme === 'auto' || !theme ? (m.matches ? 'dark' : 'light') : theme; }; f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [theme]);
+  const ctx = useMemo(() => ({ state, settings, reload: load, go: (p) => { location.hash = p; }, openWord: (token, from) => setWord({ token, from }),
+    setSettings: (patch) => { setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })); api('/settings', { method: 'PUT', body: patch }).catch((e) => setError(e.message)); } }), [state, load]);
+  if (!state) return <main className="page"><Loading error={error} />{error && <button onClick={load}>Попробовать снова</button>}</main>;
+  const [, a, b, c] = path.split('/'), screen = a === 'session' ? <Session /> : a === 'course' ? <Course /> : a === 'day' ? <Lesson key={b} id={b} step={c || undefined} /> : a === 'points' ? <Points id={b} /> : a === 'tones' ? <Trainer /> : a === 'review' ? <Review state={{}} save={() => {}} done={() => { location.hash = '/'; }} /> : a === 'progress' ? <Progress /> : a === 'settings' ? <Settings /> : <Today />;
+  const root = '/' + (a === 'day' ? 'course' : a || '');
+  return <AppCtx.Provider value={ctx}><div className={`shell ${a === 'session' ? 'focus' : ''}`}>
+    <header className="side"><a className="brand" href="#/"><Mark /><span>{state.pack.title}</span></a>{a !== 'session' && <nav aria-label="Разделы">{NAV.map(([p, t]) => <a key={p} href={'#' + p} aria-current={root === p ? 'page' : undefined}>{t}{p === '/review' && state.due > 0 && <small>{state.due}</small>}</a>)}</nav>}</header>
+    <main className="page">{error && <div className="msg err" role="alert">{error}</div>}<Guard key={path}>{screen}</Guard></main>
+    {word && <WordCard token={word.token} from={word.from} close={() => setWord(null)} />}
+  </div></AppCtx.Provider>;
+}

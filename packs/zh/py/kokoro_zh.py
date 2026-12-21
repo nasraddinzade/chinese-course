@@ -26,6 +26,10 @@ FRAME = 600 / 24000
 LAG = 3 * FRAME
 
 
+# Слова, которые разработчики вставляют в китайскую речь, в обозначениях Kokoro.
+LATIN = {"AI Agent": "ˌAˈI ˈAʤᵊnt", "AI": "ˌAˈI", "Agent": "ˈAʤᵊnt", "bug": "bˈʌɡ", "APP": "ˈæp", "API": "ˌApˌiˈI", "OK": "ˌOkˈA"}
+
+
 def phonemes(syl):
     """«hao3» → «ㄏㄠ3», «wanr2» → «万R2»."""
     from misaki.zh_frontend import ZH_MAP
@@ -65,8 +69,11 @@ class Kokoro:
             self.packs[voice] = torch.load(DIR / "voices" / f"{voice}.pt", weights_only=True)
         ps, spans = "", []
         for p in parts:
-            s = phonemes(p) if p[-1:].isdigit() else p
-            if p[-1:].isdigit():
+            if isinstance(p, dict):  # латиница внутри фразы: звуки английские, границы тоже нужны
+                s = f" {LATIN[p['latin']]} "
+            else:
+                s = phonemes(p) if p[-1:].isdigit() else p
+            if isinstance(p, dict) or p[-1:].isdigit():
                 spans.append((len(ps), len(ps) + len(s)))
             ps += s
         o = self.model(ps, self.packs[voice][len(ps) - 1], speed, return_output=True)

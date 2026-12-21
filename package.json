@@ -5,6 +5,11 @@
   "type": "module",
   "description": "Локальное приложение для изучения китайского с нуля до бытового разговорного уровня",
   "scripts": {
+    "start": "vite build && node engine/server.mjs --open",
+    "build": "vite build",
+    "server": "node engine/server.mjs",
+    "lessons": "node packs/zh/build/lessons.mjs",
+    "voice": "node packs/zh/build/voice.mjs",
     "probes": "node probes/server.mjs",
     "test": "node --test"
   },

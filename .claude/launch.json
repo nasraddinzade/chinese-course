@@ -1,6 +1,21 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "probes", "runtimeExecutable": "node", "runtimeArgs": ["probes/server.mjs"], "port": 5190 }
+    {
+      "name": "course",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "engine/server.mjs"
+      ],
+      "port": 5185
+    },
+    {
+      "name": "probes",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "probes/server.mjs"
+      ],
+      "port": 5190
+    }
   ]
 }

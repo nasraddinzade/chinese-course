@@ -54,17 +54,24 @@ export function checkDay(day, spec, { second, official = new Map() } = {}) {
   for (const w of who) if (!spec.cast[w] && !(day.people || []).some((p) => p.who === w && /^[mf]$/.test(p.sex))) add('error', 'people', `не указан пол эпизодического героя «${w}»`);
   // 2. Слова: герой говорит только пройденным, собеседники — не больше трёх незнакомых на реплику
   const fresh = new Set([...spec.words, ...spec.everyday].map((w) => w.w)), names = new Set(spec.names);
-  const has = (w) => spec.known.has(w) || fresh.has(w) || names.has(w), kit = spec.kit.map((k) => k.replace(/[。？！，]+$/u, '')).sort((a, b) => b.length - a.length);
+  // Счётное слово из самой конструкции (一杯 + напиток) ученик узнаёт вместе с ней
+  const taught = new Set(spec.points.flatMap((p) => String(p.pattern).match(/\p{Script=Han}+/gu) || []).flatMap((w) => [w, ...w]));
+  const has = (w) => spec.known.has(w) || fresh.has(w) || names.has(w) || taught.has(w), latin = [...spec.known, ...fresh].filter((w) => /[A-Za-z]/.test(w)),
+    kit = [...spec.kit, ...spec.kit.flatMap((k) => k.split('，')), ...latin].map((k) => k.replace(/[。？！，]+$/u, '')).sort((a, b) => b.length - a.length);
   const okWord = (w) => has(w) || (w.length > 1 && [...w].every((c) => has(c)));
-  const strange = (text) => { let t = String(text); for (const k of kit) t = t.replaceAll(k, '|'); return segment(t, has).filter((w) => !okWord(w)); };
-  const listen = new Set((day.listen || []).map((w) => w.w)), covered = (w) => listen.has(w) || [...listen].some((x) => x.includes(w));
+  const listen = new Set((day.listen || []).map((w) => w.w));
+  const strange = (text) => { let t = String(text); for (const k of kit) t = t.replaceAll(k, '|'); return segment(t, (w) => has(w) || listen.has(w)).filter((w) => !okWord(w)); };
+  const covered = (w) => listen.has(w) || [...listen].some((x) => x.includes(w));
+  const said = [];
   dlg.forEach((l, i) => {
     const w = `dialogue.${i}`, max = l.who === hero ? 16 : 20;
     if (!l.ru?.trim()) add('error', w, 'нет перевода');
     if (han(l.text).length > max) add('error', w, `длинная реплика: ${han(l.text).length} иероглифов, предел ${max}`);
     if (han((l.tokens || []).map((t) => t.w).join('')) !== han(l.text)) add('error', w, `tokens не складываются в реплику: ${(l.tokens || []).map((t) => t.w).join('|')} / ${l.text}`);
     if ((l.tokens || []).some((t) => !t.ru)) add('error', w, `у слова нет значения: ${l.tokens.filter((t) => !t.ru).map((t) => t.w).join(' ')}`);
-    const s = [...new Set(strange(l.text))];
+    // Герой может повторить за собеседником слово, которое только что услышал: так и учатся.
+    const s = [...new Set(strange(l.text))].filter((x) => l.who !== hero || !(listen.has(x) && said.some((t) => t.includes(x))));
+    if (l.who !== hero) said.push(l.text);
     if (l.who === hero) { if (s.length) add('error', w, `герой ещё не знает: ${s.join(' ')}`); } else {
       const un = s.filter((x) => !covered(x)); if (un.length) add('error', w, `незнакомые слова не внесены в listen: ${un.join(' ')}`);
       if (s.length > 4) add('error', w, `незнакомых слов ${s.length} (${s.join(' ')}), предел 4`);

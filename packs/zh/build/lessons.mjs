@@ -111,14 +111,22 @@ export function assemble(n, results) {
 async function main() {
   const [a, b] = (process.argv[2] || '1-10').split('-').map(Number), only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
   const ids = DAYS.filter((d) => d.l.n >= a && d.l.n <= (b || a) && (!only || d.id === only)).map((d) => d.id);
+  const manual = JSON.parse(fs.readFileSync('content/zh/lessons-fixes.json', 'utf8')), fixes = manual.days, settled = Object.keys(manual.readings || {}); // чтения, которые редактор уже решил
   const { done, failed } = await runJobs(ids.map((id) => ({ id, run: () => buildDay(id) })), { parallel: Number(process.env.PARALLEL) || 8 });
   for (const [id, e] of failed) console.log('НЕ ГОТОВ', id, e.message);
-  // Споры о чтении: отдельный запрос, который не знает, что предложил автор
-  const disp = [...done.values()].flatMap((r) => r.disputes.filter((x) => x.ch).map((x) => ({ day: r.id, ...x }))), wrong = [];
-  if (disp.length) {
-    const j = await ask('Ты фонетист, носитель путунхуа. Для каждого пункта выбери чтение указанного иероглифа в этой фразе, словарные тоны, нейтральный 5. Только JSON {"answers":["de5"]}, по одному на пункт, по порядку.', disp.map((x, i) => `${i}. ${x.text} | «${x.ch}», ${x.k + 1}-й слог | ${[...new Set([x.got, ...x.dict])].sort().join(', ')}`).join('\n'));
-    disp.forEach((x, i) => { if (j.answers?.[i] !== x.got) wrong.push({ ...x, right: j.answers?.[i] }); });
+  // Правки редактора ложатся поверх, и проверки проходят заново. Замечание рецензента к исправленному месту снято.
+  for (const [id, r] of done) {
+    const mine = fixes[id] || []; let day = r.day; for (const f of mine) { const next = applyFix(day, f.path, f.value); if (!next) throw new Error(`правка ${id} ${f.path} не легла`); day = next; }
+    const all = checkDay(day, daySpec(id), { official }), fixed = (w) => mine.some((f) => f.path === w || f.path.startsWith(`${w}.`) || w.startsWith(`${f.path}.`));
+    done.set(id, { ...r, day, open: [...r.open.filter((o) => o.by === 'рецензент' && !fixed(o.where)), ...all.filter((i) => i.level === 'error').map((i) => ({ ...i, by: 'проверка' }))], disputes: all.filter((i) => i.level === 'review') });
   }
+  // Споры о чтении: отдельный запрос, который не знает, что предложил автор
+  const disp = [...done.values()].flatMap((r) => r.disputes.filter((x) => x.ch && !settled.some((w) => w.includes(x.ch) && x.text.includes(w))).map((x) => ({ day: r.id, ...x }))), wrong = [], memo = path.join(WORK, 'readings.json'), known = fs.existsSync(memo) ? JSON.parse(fs.readFileSync(memo, 'utf8')) : {}, at = (x) => `${x.text}#${x.k}`, ask1 = disp.filter((x) => !known[at(x)]);
+  if (ask1.length) {
+    const j = await ask('Ты фонетист, носитель путунхуа. Для каждого пункта выбери чтение указанного иероглифа в этой фразе, словарные тоны, нейтральный 5. Только JSON {"answers":["de5"]}, по одному на пункт, по порядку.', ask1.map((x, i) => `${i}. ${x.text} | «${x.ch}», ${x.k + 1}-й слог | ${[...new Set([x.got, ...x.dict])].sort().join(', ')}`).join('\n'));
+    ask1.forEach((x, i) => { if (j.answers?.[i]) known[at(x)] = j.answers[i]; }); fs.writeFileSync(memo, JSON.stringify(known, null, 1));
+  }
+  for (const x of disp) if (known[at(x)] !== x.got) wrong.push({ ...x, right: known[at(x)] || 'не получено' });
   const lines = ['# На проверку носителю', '', 'Собирается сборкой уроков. Отмеченное здесь прошло автопроверки не полностью или вызвало спор.', ''];
   for (const l of plan.lessons.filter((x) => x.n >= a && x.n <= (b || a))) {
     if (!l.days.every((d) => done.has(d.id))) continue;
