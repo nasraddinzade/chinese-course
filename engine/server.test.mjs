@@ -19,9 +19,9 @@ function toyPack() {
   const content = { course: [{ n: 1, ready: true, title: 'Урок', days: [...days.keys()].map((id) => ({ id })) }, { n: 2, ready: false, days: [] }], days, words: new Map(all.flatMap((d) => d.words.map((w) => [w.id, { ...w, day: d.id, lesson: 1 }]))), lines: new Map(all.flatMap((d) => d.dialogue.map((l) => [l.id, { ...l, day: d.id, lesson: 1 }]))), points: new Map(all.flatMap((d) => d.grammar.map((g) => [g.id, { ...g, day: d.id, lesson: 1 }]))), allPoints: all.map((d) => ({ id: `g-${d.id}` })), drills: new Map([['d1', { id: 'd1' }]]), annotate: () => null };
   return { id: 'toy', title: 'Игрушечный', speech: 'ru', load: () => content, analyzer: () => ({}), reference: (c, k) => (k === KEY ? { key: k } : null), checkTyped: (l, s) => ({ ok: l.text === s, empty: !s.trim() }), drills: () => [{ ref: 'd1' }], drillCard: () => ({ ref: 'd1' }) };
 }
-async function open(t, { dbPath, voice } = {}) {
+async function open(t, { dbPath, voice, pack = toyPack() } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'course-')); fs.mkdirSync(path.join(dir, 'a'));
-  const app = await createServer({ pack: toyPack(), dbPath: dbPath || path.join(dir, 'db.sqlite'), audioDir: path.join(dir, 'a'), voiceDir: path.join(dir, 'v'), port: 1, analyzer: voice || { ask: async () => ({ accept: true }), start() {}, status: () => ({ state: 'ready' }), stop() {} } });
+  const app = await createServer({ pack, dbPath: dbPath || path.join(dir, 'db.sqlite'), audioDir: path.join(dir, 'a'), voiceDir: path.join(dir, 'v'), port: 1, analyzer: voice || { ask: async () => ({ accept: true }), start() {}, status: () => ({ state: 'ready' }), stop() {} } });
   let shut = false; const close = async () => { if (!shut) { shut = true; await app.close(); } }; t.after(async () => { await close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const call = async (method, url, body, headers = {}) => { const r = await app.inject({ method, url: '/api' + url, payload: body, headers: { host: '127.0.0.1:1', ...headers } }); return { code: r.statusCode, ...(Array.isArray(r.json()) ? { list: r.json() } : r.json()) }; };
   return { app, call, dir, close, db: path.join(dir, 'db.sqlite') };
@@ -106,4 +106,18 @@ test('обнулить урок и весь курс: незаконченное
 test('возврат закрыт, если после обнуления уже занимались; чужое имя файла не проходит', async (t) => {
   const { call } = await open(t); await run(call, await call('POST', '/session')); const r = await call('POST', '/reset', { scope: 'course', phrase: 'весь курс' });
   await new Promise((x) => setTimeout(x, 5)); await call('POST', '/session'); assert.equal((await call('POST', '/reset/undo', { backup: r.backup })).code, 409); assert.equal((await call('POST', '/reset/undo', { backup: '../db.sqlite' })).code, 404);
+});
+
+test('введение: первым шагом, один раз, встаёт и в уже начатое занятие', async (t) => {
+  assert.deepEqual(planSession({ backlog: 0, cap: 40, minutes: 45, next: '1.1', last: null, intro: true }).steps.slice(0, 2).map((s) => s.kind), ['intro', 'dialogue']);
+  const a = await open(t), s = await a.call('POST', '/session'); assert.equal(s.steps[0].kind, 'drill'); await a.close();
+  const pack = { ...toyPack(), intro: () => ({ hi: 1 }) }, b = await open(t, { dbPath: a.db, pack }), r = await b.call('POST', '/session');
+  assert.equal(r.id, s.id); assert.deepEqual(r.steps.slice(0, 2).map((x) => x.kind), ['intro', 'dialogue']); assert.equal((await b.call('GET', '/intro')).hi, 1); assert.equal((await b.call('POST', '/session')).steps.length, r.steps.length, 'не встаёт дважды');
+  assert.equal((await b.call('POST', `/session/${r.id}`, { step: r.steps[0].id, result: { pos: 3 } })).results[r.steps[0].id].pos, 3);
+  await b.call('POST', `/session/${r.id}`, { step: r.steps[0].id, done: true, at: 1 }); assert.equal((await b.call('GET', '/settings')).intro, true); await run(b.call, r, 1); await b.call('POST', `/session/${r.id}/finish`);
+  assert.ok(!(await b.call('GET', '/state')).plan.steps.some((x) => x.kind === 'intro')); await b.close();
+});
+test('середину урока введение не прерывает', async (t) => {
+  const a = await open(t), s = await a.call('POST', '/session'); await a.call('POST', `/session/${s.id}`, { step: s.steps[0].id, done: true, at: 1 }); await a.close();
+  const b = await open(t, { dbPath: a.db, pack: { ...toyPack(), intro: () => ({}) } }); assert.ok(!(await b.call('POST', '/session')).steps.some((x) => x.kind === 'intro')); await b.close();
 });

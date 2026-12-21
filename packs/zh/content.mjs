@@ -110,5 +110,5 @@ export function loadContent({ contentDir, audioDir }) {
   for (const b of bank.bases) for (const t of [1, 2, 3, 4]) { const key = audioKey(SYLLABLE_VOICE, b + t, b + t); if (clips[key]) drills.set(`t-${b}${t}`, { id: `t-${b}${t}`, set: 'single', syl: [`${b}${t}`], py: mark(b + t), tones: [t], audio: key, base: b }); }
   for (const p of bank.pairs) { const key = audioKey(WORD_VOICE, p.w, p.py); if (clips[key]) drills.set(`p-${p.w}`, { id: `p-${p.w}`, set: 'pair', w: p.w, py: p.py, syl: p.syl, tones: p.syl.map((s) => Number(s.at(-1))), audio: key }); }
   for (const [i, m] of bank.minimal.entries()) for (const [k, x] of m.entries()) { const key = audioKey(WORD_VOICE, x.w, x.py), other = m.filter((_, j) => j !== k).filter((o) => clips[audioKey(WORD_VOICE, o.w, o.py)]); if (clips[key] && other.length) drills.set(`m-${i}-${k}`, { id: `m-${i}-${k}`, set: 'minimal', ...x, audio: key, others: other.map((o) => ({ ...o, audio: audioKey(WORD_VOICE, o.w, o.py) })) }); }
-  return { course, days, words, lines, points, allPoints: all, drills, clips, voices: index.voices, annotate };
+  return { course, days, words, lines, points, allPoints: all, drills, clips, voices: index.voices, annotate, intro: readJson(path.join(contentDir, 'intro.json'), null) };
 }

@@ -27,12 +27,12 @@ function Card({ c, answer }) {
   return <Flip c={c} answer={answer} />;
 }
 function Flip({ c, answer }) {
-  const { settings } = useApp(), [open, setOpen] = useState(false), x = c.word || c.line, rate = c.line ? settings.speed : 1, say = () => play(x.audio, { rate });
+  const { settings } = useApp(), [open, setOpen] = useState(false), [hint, setHint] = useState(false), x = c.word || c.line, rate = c.line ? settings.speed : 1, say = () => play(x.audio, { rate });
   useEffect(() => { if (c.mode === 'hear') say(); }, []);
   const show = () => { setOpen(true); if (c.mode !== 'hear') say(); };
-  useKeys(open ? { Space: say, Digit1: () => answer(false), Digit2: () => answer(true), Enter: () => answer(true) } : { Space: show, Enter: show, ArrowUp: say });
+  useKeys(open ? { Space: say, Digit1: () => answer(false), Digit2: () => answer(true), Enter: () => answer(true) } : { Space: show, Enter: show, ArrowUp: say, KeyP: () => setHint(!hint) });
   return <div className="flash"><p className="prompt">{ASK[c.kind][c.mode]}</p>
-    {!open && c.mode === 'read' && <Phrase x={x} size="xl" plain show={{ script: true, reading: false, colors: false }} />}{!open && c.mode === 'hear' && <Speaker audio={x.audio} big rate={rate} kbd="↑" label="Послушать ещё раз" />}{!open && c.mode === 'say' && <p className="big">{x.ru}</p>}
+    {!open && c.mode === 'read' && <Phrase x={x} size="xl" plain show={{ script: true, reading: hint, colors: false }} />}{!open && c.mode === 'read' && <p><button className="link" onClick={() => setHint(!hint)}>{hint ? 'Спрятать чтение' : 'Подсказать чтение'}</button><Kbd>P</Kbd></p>}{!open && c.mode === 'hear' && <Speaker audio={x.audio} big rate={rate} kbd="↑" label="Послушать ещё раз" />}{!open && c.mode === 'say' && <p className="big">{x.ru}</p>}
     {!open ? <button className="main" onClick={show}>Показать<Kbd>пробел</Kbd></button> : <><div className="wordhead"><Phrase x={x} size={c.word ? 'xl' : 'l'} plain show={{ script: true, reading: true }} /><Speaker audio={x.audio} big rate={rate} kbd="пробел" /></div><p className="mean">{x.ru}</p>
       {c.word?.example && <div className="ex"><Phrase x={c.word.example} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={c.word.example.audio} /><p className="soft">{c.word.example.ru}</p></div>}
       <div className="row grade"><button onClick={() => answer(false)}>Не вспомнил<Kbd>1</Kbd></button><button className="main" onClick={() => answer(true)}>Помню<Kbd>2</Kbd></button></div></>}</div>;

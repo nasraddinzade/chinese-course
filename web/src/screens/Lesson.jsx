@@ -10,7 +10,7 @@ import Shadow from '../steps/Shadow.jsx';
 import Listen from '../steps/Listen.jsx';
 import Life from '../steps/Life.jsx';
 
-export const STEP = { review: 'Повторение', drill: 'Тоны', dialogue: 'Диалог', words: 'Слова', grammar: 'Грамматика', exercises: 'Упражнения', shadow: 'Вслух', listen: 'Слушаем', life: 'В жизни', summary: 'Итог' };
+export const STEP = { intro: 'Введение', review: 'Повторение', drill: 'Тоны', dialogue: 'Диалог', words: 'Слова', grammar: 'Грамматика', exercises: 'Упражнения', shadow: 'Вслух', listen: 'Слушаем', life: 'В жизни', summary: 'Итог' };
 export const DayStep = { dialogue: Dialogue, words: Words, grammar: Grammar, exercises: Exercises, shadow: Shadow, listen: Listen, life: Life };
 
 export default function Lesson({ id, step = 'dialogue' }) {

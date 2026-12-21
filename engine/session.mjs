@@ -3,14 +3,15 @@ import { dayOf } from './db.mjs';
 import { shadowLines } from './cards.mjs';
 
 export const DAY_STEPS = ['dialogue', 'words', 'grammar', 'exercises', 'shadow', 'listen', 'life'];
-const MINUTES = { review: 8, drill: 4, dialogue: 8, words: 4, grammar: 7, exercises: 5, shadow: 6, listen: 5, life: 2, summary: 1 };
+const MINUTES = { intro: 10, review: 8, drill: 4, dialogue: 8, words: 4, grammar: 7, exercises: 5, shadow: 6, listen: 5, life: 2, summary: 1 };
 const XP = { dialogue: 15, words: 10, grammar: 15, exercises: 15, shadow: 20, listen: 15, life: 5 };
 
 /** Состав занятия. backlog — сколько повторений накопилось: после большого пропуска новое не даём, сначала возвращаем старое. */
-export function planSession({ backlog, cap, minutes, next, last, dayDone = {} }) {
+export function planSession({ backlog, cap, minutes, next, last, dayDone = {}, intro = false }) {
   const held = !!next && backlog > cap * 1.5, day = held ? last : next || last, steps = [];
+  if (intro) steps.push({ kind: 'intro' }); // в первый раз сначала объясняем, тренировка внутри объяснения
   if (backlog) steps.push({ kind: 'review' });
-  steps.push({ kind: 'drill' });
+  if (!intro) steps.push({ kind: 'drill' });
   const main = !day ? [] : held || !next ? ['shadow', 'listen'] : DAY_STEPS.filter((k) => !dayDone[k]);
   for (const kind of main) steps.push({ kind, day });
   steps.push({ kind: 'summary' });
@@ -20,7 +21,7 @@ export function planSession({ backlog, cap, minutes, next, last, dayDone = {} })
   return { held, day: day || null, minutes: total, steps: steps.map((s, i) => ({ id: `${i}-${s.kind}`, minutes: MINUTES[s.kind], ...s })) };
 }
 
-export function sessionStore({ db, pack, content, review, game, settings }) {
+export function sessionStore({ db, pack, content, review, game, settings, introDone = () => {} }) {
   const q = {
     open: db.prepare('SELECT * FROM sessions WHERE pack = ? AND finished IS NULL ORDER BY id DESC LIMIT 1'), get: db.prepare('SELECT * FROM sessions WHERE id = ? AND pack = ?'),
     ins: db.prepare('INSERT INTO sessions (pack, day, started, plan) VALUES (?, ?, ?, ?)'), save: db.prepare('UPDATE sessions SET at = ?, results = ?, seconds = seconds + ? WHERE id = ?'),
@@ -31,7 +32,16 @@ export function sessionStore({ db, pack, content, review, game, settings }) {
   const row = (s) => s && { id: s.id, day: s.day, started: s.started, finished: s.finished, at: s.at, seconds: s.seconds, results: JSON.parse(s.results), ...JSON.parse(s.plan) };
   const dayState = (id) => { const d = q.day.get(pack.id, id); return { steps: d ? JSON.parse(d.steps) : {}, done: d?.done || null }; };
   const ids = () => [...content().days.keys()], nextDay = () => ids().find((id) => !dayState(id).done) || null, lastDay = () => ids().filter((id) => dayState(id).done).at(-1) || null;
-  const plan = () => { const next = nextDay(); return planSession({ backlog: review.dueCount(dayOf()), cap: settings().reviewCap, minutes: settings().minutes, next, last: lastDay(), dayDone: next ? dayState(next).steps : {} }); };
+  const needIntro = () => !!pack.intro && !settings().intro;
+  /** Незаконченное занятие. Если вводной части в нём нет, а она ещё не пройдена и урок не начат, она встаёт вперёд. */
+  const current = () => {
+    const raw = q.open.get(pack.id); if (!raw) return undefined; const s = row(raw);
+    if (!needIntro() || s.at > 0 || s.steps.some((x) => x.kind === 'intro') || Object.values(s.results).some((r) => r.done)) return s;
+    const { steps, minutes, ...p } = JSON.parse(raw.plan), rest = steps.filter((x) => x.kind !== 'drill'), all = [{ id: 'start-intro', kind: 'intro', minutes: MINUTES.intro }, ...rest];
+    db.prepare('UPDATE sessions SET plan = ? WHERE id = ?').run(JSON.stringify({ ...p, minutes: all.reduce((a, x) => a + x.minutes, 0), steps: all }), s.id);
+    return row(q.get.get(s.id, pack.id));
+  };
+  const plan = () => { const next = nextDay(); return planSession({ backlog: review.dueCount(dayOf()), cap: settings().reviewCap, minutes: settings().minutes, next, last: lastDay(), intro: needIntro(), dayDone: next ? dayState(next).steps : {} }); };
 
   /** Шаг дня пройден: отметить и положить выученное в повторение. Повторный вызов ничего не удваивает. */
   function completeStep(dayId, kind, today = dayOf()) {
@@ -52,15 +62,16 @@ export function sessionStore({ db, pack, content, review, game, settings }) {
     dayState, completeStep, nextDay, lastDay, plan,
     allDays: () => new Map(q.days.all(pack.id).map((d) => [d.day_id, { steps: JSON.parse(d.steps), done: d.done }])),
     finishedToday: () => q.today.get(pack.id, dayOf()).n,
-    current: () => row(q.open.get(pack.id)),
+    current,
     /** Незаконченное занятие продолжается, сколько бы дней ни прошло; новое создаётся, только если такого нет. */
-    start(today = dayOf()) { const open = q.open.get(pack.id); if (open) return row(open); const id = q.ins.run(pack.id, today, new Date().toISOString(), JSON.stringify(plan())).lastInsertRowid; return row(q.get.get(id, pack.id)); },
+    start(today = dayOf()) { const open = current(); if (open) return open; const id = q.ins.run(pack.id, today, new Date().toISOString(), JSON.stringify(plan())).lastInsertRowid; return row(q.get.get(id, pack.id)); },
     /** Сохранить место: at — номер шага, result — что внутри шага (позиция, ответы). done — шаг закончен. */
     save(id, { at, step, result, done, seconds = 0 }) {
       const s = row(q.get.get(id, pack.id)); if (!s || s.finished) return null;
       const st = s.steps.find((x) => x.id === step); if (step && !st) return null;
       if (st) s.results[step] = { ...s.results[step], ...result, ...(done ? { done: true } : {}) };
       const gain = done && st?.day && DAY_STEPS.includes(st.kind) ? completeStep(st.day, st.kind) : null;
+      if (done && st?.kind === 'intro' && !settings().intro) { introDone(); game.add('intro', 15); }
       const pos = Math.min(Math.max(0, Number.isInteger(at) ? at : s.at), s.steps.length - 1);
       q.save.run(pos, JSON.stringify(s.results), Math.min(1800, Math.max(0, Math.round(seconds) || 0)), id);
       return { ...row(q.get.get(id, pack.id)), gain };

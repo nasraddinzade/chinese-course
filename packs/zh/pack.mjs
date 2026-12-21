@@ -1,7 +1,7 @@
 // Китайский пакет, серверная часть. Что обязан уметь пакет, описано в docs/language-pack.md.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadContent } from './content.mjs';
+import { loadContent, audioKey, WORD_VOICE, SYLLABLE_VOICE } from './content.mjs';
 import { phraseSyllables, typedSyllables, mark } from './pinyin.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), CONTENT = path.resolve(HERE, '../../content/zh');
@@ -40,9 +40,24 @@ export default {
     for (const [s, k] of Object.entries(share)) { const pool = shuffle(by(s), rnd); for (let i = 0; i < k && out.length < n && pool.length;) { const d = pool.pop(); if (!seen.has(d.id)) { out.push(d); seen.add(d.id); i++; } } }
     return shuffle(out, rnd).map((d) => this.drillCard(content, d, rnd));
   },
+  /** Вводная часть: тексты из content/zh/intro.json, живой звук и вопросы на слух, от двух вариантов к четырём. */
+  intro(content, { rnd = Math.random } = {}) {
+    if (!content.intro) return null; const src = structuredClone(content.intro);
+    const spare = (w) => Object.keys(content.clips).find((k) => content.clips[k].text === w && content.clips[k].human); // тот же звук, но пиньинь записан с пробелом
+    const word = (x) => { const k = audioKey(WORD_VOICE, x.w, x.py); return { text: x.w, ...x, audio: content.clips[k] ? k : spare(x.w), tokens: content.annotate(x.w) }; }, syl = (s) => { const k = audioKey(SYLLABLE_VOICE, s, s); return { syl: s, py: mark(s), t: Number(s.at(-1)), audio: content.clips[k] ? k : undefined }; };
+    src.word = word(src.word); src.pair = src.pair.map(word); src.light.words = src.light.words.map(word); src.sample = { ...word(src.sample), text: src.sample.text, tokens: content.annotate(src.sample.text) };
+    src.tones = src.tones.map((t) => ({ ...t, ...syl(t.syl) }));
+    for (const g of src.letters) for (const r of g.rows) r.ex = r.ex.syl ? syl(r.ex.syl) : word(r.ex);
+    // В первых вопросах только записи, которые уверенно узнали обе модели
+    const clean = [...content.drills.values()].filter((d) => d.set === 'single' && !content.clips[d.audio]?.miss?.length);
+    for (const r of src.rounds) {
+      const seen = new Set(); r.cards = shuffle(Array.from({ length: r.n }, (_, i) => r.tones[i % r.tones.length]), rnd).map((t) => { const pool = clean.filter((d) => d.tones[0] === t && !seen.has(d.base)), d = pick(pool.length ? pool : clean.filter((x) => x.tones[0] === t), rnd); if (!d) return null; seen.add(d.base); const c = this.drillCard(content, d, rnd); return { ...c, prompt: r.title, options: c.options.filter((o) => r.tones.includes(o.tones[0])) }; }).filter(Boolean);
+    }
+    return src;
+  },
   drillCard(content, d, rnd = Math.random) {
     const NAMES = { 1: '1 ровный', 2: '2 вверх', 3: '3 низкий', 4: '4 вниз', 5: 'лёгкий' }, card = { ref: d.id, set: d.set, audio: d.audio, py: d.py, w: d.w || null, ru: d.ru || null };
-    if (d.set === 'single') return { ...card, prompt: 'Какой это тон?', options: [1, 2, 3, 4].map((t) => { const o = content.drills.get(`t-${d.base}${t}`); return { value: String(t), tones: [t], label: o?.py || mark(d.base + t), note: NAMES[t], audio: o?.audio }; }), answer: String(d.tones[0]) };
+    if (d.set === 'single') return { ...card, why: content.intro?.tones.find((x) => x.t === d.tones[0])?.how, prompt: 'Какой это тон?', options: [1, 2, 3, 4].map((t) => { const o = content.drills.get(`t-${d.base}${t}`); return { value: String(t), tones: [t], label: o?.py || mark(d.base + t), note: NAMES[t], audio: o?.audio }; }), answer: String(d.tones[0]) };
     if (d.set === 'pair') {
       const own = d.tones.join('-'), near = [1, 2, 3, 4].flatMap((a) => [1, 2, 3, 4, 5].map((b) => [a, b])).filter(([a, b]) => !(a === 3 && b === 3) && (a === d.tones[0]) !== (b === d.tones[1])), wrong = shuffle(near, rnd).slice(0, 3);
       return { ...card, prompt: 'Какие здесь тоны?', options: shuffle([d.tones, ...wrong], rnd).map((t) => ({ value: t.join('-'), tones: t, label: d.syl.map((s, i) => mark(s.slice(0, -1) + t[i])).join(' ') })), answer: own };

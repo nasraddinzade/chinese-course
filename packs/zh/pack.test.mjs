@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import pack from './pack.mjs';
 import { tokensOf } from './content.mjs';
-import { syllables } from './pinyin.mjs';
+import { syllables, pinyinIssues } from './pinyin.mjs';
 
 const line = (text, ...t) => ({ text, tokens: t.map(([w, py]) => ({ w, py })) }), L = line('你好吗？', ['你好', 'nǐ hǎo'], ['吗', 'ma']);
 test('диктант: буквы важны, тоны отдельно, пустое и чепуха различаются', () => {
@@ -30,4 +30,14 @@ test('тренажёр: верный ответ среди вариантов р
 const bank = JSON.parse(fs.readFileSync(new URL('../../content/zh/tones.json', import.meta.url), 'utf8'));
 test('банк тонов: похожие слова совпадают по звукам и различаются тоном', () => {
   for (const m of bank.minimal) { const s = m.map((x) => syllables(x.py)); assert.equal(new Set(s.map((x) => x.map((y) => y.slice(0, -1)).join(' '))).size, 1, m[0].w); assert.equal(new Set(s.map((x) => x.join(' '))).size, m.length, m[0].w); }
+});
+
+const intro = JSON.parse(fs.readFileSync(new URL('../../content/zh/intro.json', import.meta.url), 'utf8'));
+test('введение: пиньинь верен, все четыре тона объяснены, вопросы только из двух вариантов вначале', () => {
+  const list = []; const see = (o) => { if (!o || typeof o !== 'object') return; if (o.w && o.py) list.push({ where: o.w, text: o.w, py: o.py }); Object.values(o).forEach(see); }; see(intro);
+  assert.deepEqual(pinyinIssues(list).filter((i) => i.level === 'error'), []); assert.deepEqual(intro.tones.map((t) => t.t), [1, 2, 3, 4]);
+  const clips = {}, drills = new Map(['ma', 'da', 'shi', 'tu', 'wu'].flatMap((b) => [1, 2, 3, 4].map((t) => [`t-${b}${t}`, { id: `t-${b}${t}`, set: 'single', base: b, tones: [t], syl: [b + t], py: b, audio: b + t }])));
+  for (let k = 0; k < 30; k++) { const d = pack.intro({ intro, clips, drills, annotate: () => null });
+    d.rounds.forEach((r, i) => { assert.equal(r.cards.length, intro.rounds[i].n); for (const c of r.cards) { assert.equal(c.options.length, r.tones.length); assert.equal(c.options.filter((o) => o.value === c.answer).length, 1); assert.ok(c.why); } }); }
+  assert.deepEqual(intro.rounds.map((r) => r.tones.length), [2, 2, 4]);
 });

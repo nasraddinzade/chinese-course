@@ -5,6 +5,7 @@ import { stop } from '../audio.js';
 import { Kbd, Loading, Msg, plural, useApp, useKeys, useLoad } from '../ui.jsx';
 import Review from '../steps/Review.jsx';
 import Drill from '../steps/Drill.jsx';
+import Intro from '../steps/Intro.jsx';
 import { DayStep, STEP } from './Lesson.jsx';
 
 export default function Session() {
@@ -22,7 +23,7 @@ export default function Session() {
   return <>
     <nav className="rail" aria-label="Ход занятия">{s.steps.map((x, i) => <button key={x.id} className={i < s.at ? 'done' : i === s.at ? 'now' : ''} style={{ flexGrow: x.minutes }} disabled={i > s.at && !s.results[x.id]?.done} aria-current={i === s.at ? 'step' : undefined} onClick={() => send({ at: i }).then(setS, (e) => setErr(e.message))}><i /><span>{STEP[x.kind]}</span></button>)}<a className="quit" href="#/">Прервать</a></nav>
     {err && <Msg>{err}</Msg>}
-    {step.kind === 'summary' ? <Summary s={s} /> : step.kind === 'review' ? <Review key={step.id} {...props} /> : step.kind === 'drill' ? <Drill key={step.id} {...props} /> : <InDay key={step.id} step={step} props={props} />}
+    {step.kind === 'summary' ? <Summary s={s} /> : step.kind === 'review' ? <Review key={step.id} {...props} /> : step.kind === 'intro' ? <Intro key={step.id} {...props} /> : step.kind === 'drill' ? <Drill key={step.id} {...props} /> : <InDay key={step.id} step={step} props={props} />}
   </>;
 }
 function InDay({ step, props }) {

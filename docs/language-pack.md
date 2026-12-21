@@ -16,7 +16,8 @@
 | `reference(content, key, audioDir)` | что процессу разбора нужно знать об образце с этим звуком, или пусто |
 | `checkTyped(line, text)` | проверка набранного на слух: `{ ok, empty?, unreadable?, tones?, parts: [{ want, got, ok }] }` |
 | `drills(content, { n, set, lesson, weak })` | карточки особого тренажёра: `{ ref, audio, prompt, options: [{ value, label, audio? }], answer }` |
-| `drillCard(content, drill)` | одна такая карточка для повторения |
+| `drillCard(content, drill)` | одна такая карточка для повторения; `why` — пояснение после ответа |
+| `intro(content)` | необязательно: данные вводной части. Если метод есть, первое занятие начинается с неё, а не с тренировки |
 
 ### Содержимое, которое возвращает `load`
 
@@ -51,7 +52,10 @@
 | `typing` | подписи к набору на слух |
 | `drills`, `DrillOption` | тексты и вид особого тренажёра |
 | `VoiceFeedback` | разбор записи ученика |
+| `drills.reminder`, `drills.explain` | короткая подсказка над тренировкой и ссылка на объяснение |
 | `Mark`, `credits` | знак в меню и авторы звука |
+
+Вводная часть живёт отдельно, в `packs/<код>/intro.jsx` (`export default Intro`, свойства `data`, `state`, `save`, `done`, `last`). Из движка ей можно брать `@ui/ui.jsx`, `@ui/audio.js`, `@ui/api.js`, `Recorder` и `DrillCard`. Правило: ничего не спрашиваем раньше, чем объяснили.
 
 ## Сборка содержимого
 

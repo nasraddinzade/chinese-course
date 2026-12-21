@@ -19,7 +19,7 @@ const KINDS = ['word', 'line', 'point', 'drill'];
 export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.join(AUDIO_DIR, pack.id), voiceDir = path.join(VOICE_DIR, pack.id), port = PORT, analyzer } = {}) {
   const db = openDb(dbPath), review = reviewStore(db, pack.id), game = gameStore(db);
   let content = pack.load({ audioDir }); fs.mkdirSync(voiceDir, { recursive: true });
-  const session = sessionStore({ db, pack, content: () => content, review, game, settings: () => getSettings(db) });
+  const session = sessionStore({ db, pack, content: () => content, review, game, settings: () => getSettings(db), introDone: () => setSettings(db, { intro: true }) });
   const reset = resetStore({ db, pack, content: () => content, dir: path.join(path.dirname(dbPath), 'backups') });
   const voice = analyzer || createAnalyzer(pack.analyzer({ dataDir: DATA_DIR }), { log: (m) => console.log(m) });
   const app = Fastify({ bodyLimit: 20e6 });
@@ -66,6 +66,7 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   app.delete('/api/items/:kind/:ref', async (req) => ({ removed: review.remove(req.params.kind, req.params.ref) }));
   app.get('/api/progress', async () => progress());
   app.get('/api/drills', async (req) => { const weak = review.all().filter((i) => i.kind === 'drill' && i.box < 3).map((i) => i.ref), last = session.lastDay() || session.nextDay(); return pack.drills(content, { n: Math.min(40, Number(req.query.n) || 12), set: req.query.set || null, lesson: last ? content.days.get(last).lesson : 1, weak }); });
+  app.get('/api/intro', async (req, reply) => pack.intro?.(content) || bad(reply, 'Вводной части нет', 404));
   app.post('/api/typed', async (req, reply) => { const l = content.lines.get(req.body?.ref); return l ? pack.checkTyped(l, String(req.body.text ?? '').slice(0, 300)) : bad(reply, 'Нет такой фразы', 404); });
   app.get('/api/settings', async () => getSettings(db));
   app.put('/api/settings', async (req) => setSettings(db, req.body));

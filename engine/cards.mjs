@@ -23,7 +23,8 @@ export function pointQuestions(g, others, rnd = Math.random) {
 /** Элемент очереди → карточка для экрана. Содержимое исчезло из курса — null, такой элемент пропускаем. */
 export function buildCard(item, content, pack, rnd = Math.random) {
   const base = { kind: item.kind, ref: item.ref, box: item.box, isNew: !item.last };
-  if (item.kind === 'word') { const w = content.words.get(item.ref); return w ? { ...base, mode: w.audio || item.box % 3 !== 1 ? ['read', 'hear', 'say'][item.box % 3] : 'read', word: w } : null; }
+  if (item.kind === 'word') { const w = content.words.get(item.ref); return w ? { ...base, mode: w.audio || item.box % 3 ? ['hear', 'say', 'read'][item.box % 3] : 'read', // сначала на слух, знаки в последнюю очередь
+      word: w } : null; }
   if (item.kind === 'line') { const l = content.lines.get(item.ref); return l ? { ...base, mode: l.audio && item.box % 2 === 0 ? 'hear' : 'say', line: l } : null; }
   if (item.kind === 'point') {
     const g = content.points.get(item.ref); if (!g) return null;
@@ -40,7 +41,7 @@ export function dictation(day, content, n = 5, rnd = Math.random) {
   const pool = [...content.lines.values()].filter((l) => l.lesson <= day.lesson);
   return shuffle(sorted, rnd).slice(0, n).map((l, i) => {
     const near = [...new Map(pool.filter((x) => x.text !== l.text && x.ru !== l.ru).map((x) => [x.text, x])).values()].sort((a, b) => Math.abs(size(a) - size(l)) - Math.abs(size(b) - size(l))).slice(0, 8), wrong = shuffle(near, rnd).slice(0, 3);
-    return { id: l.id, audio: l.audio, line: l, mode: ['meaning', 'script', 'type'][i % 3], options: shuffle([l, ...wrong], rnd).map((x) => ({ id: x.id, text: x.text, ru: x.ru })) };
+    return { id: l.id, audio: l.audio, line: l, mode: ['meaning', 'script', 'type'][i % 3], options: shuffle([l, ...wrong], rnd).map((x) => ({ id: x.id, text: x.text, ru: x.ru, tokens: x.tokens })) };
   });
 }
 

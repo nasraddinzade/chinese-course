@@ -21,7 +21,7 @@ const MIGRATIONS = [`
 `];
 
 export const DEFAULTS = {
-  minutes: 45, reviewCap: 40, theme: 'auto', speed: 1,
+  minutes: 45, reviewCap: 40, intro: false, theme: 'auto', speed: 1,
   show: { script: true, reading: true, translation: false, colors: true },
 };
 
