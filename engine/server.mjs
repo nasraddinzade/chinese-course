@@ -11,6 +11,7 @@ import { reviewStore, LEARNED_BOX } from './review.mjs';
 import { gameStore } from './game.mjs';
 import { sessionStore, DAY_STEPS } from './session.mjs';
 import { buildCard, dictation, enrich, shadowLines } from './cards.mjs';
+import { resetStore } from './reset.mjs';
 import { createAnalyzer } from './analyzer.mjs';
 
 const KINDS = ['word', 'line', 'point', 'drill'];
@@ -19,6 +20,7 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   const db = openDb(dbPath), review = reviewStore(db, pack.id), game = gameStore(db);
   let content = pack.load({ audioDir }); fs.mkdirSync(voiceDir, { recursive: true });
   const session = sessionStore({ db, pack, content: () => content, review, game, settings: () => getSettings(db) });
+  const reset = resetStore({ db, pack, content: () => content, dir: path.join(path.dirname(dbPath), 'backups') });
   const voice = analyzer || createAnalyzer(pack.analyzer({ dataDir: DATA_DIR }), { log: (m) => console.log(m) });
   const app = Fastify({ bodyLimit: 20e6 });
   app.addContentTypeParser('audio/wav', { parseAs: 'buffer' }, (req, body, done) => done(null, body));
@@ -67,6 +69,12 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   app.post('/api/typed', async (req, reply) => { const l = content.lines.get(req.body?.ref); return l ? pack.checkTyped(l, String(req.body.text ?? '').slice(0, 300)) : bad(reply, 'Нет такой фразы', 404); });
   app.get('/api/settings', async () => getSettings(db));
   app.put('/api/settings', async (req) => setSettings(db, req.body));
+
+  // ---- Обнуление: сначала показать, что пропадёт, потом требуется точная фраза ----
+  const answer = (reply, r) => (r.error ? bad(reply, r.error, r.code) : r);
+  app.get('/api/reset', async (req, reply) => reset.preview(req.query.scope, req.query.id) || bad(reply, 'Такого дня или урока нет', 404));
+  app.post('/api/reset', async (req, reply) => answer(reply, reset.run(req.body?.scope, req.body?.id, req.body?.phrase)));
+  app.post('/api/reset/undo', async (req, reply) => answer(reply, reset.undo(req.body?.backup)));
 
   // ---- Голос ----
   app.post('/api/voice/warm', async () => { voice.start(); return voice.status(); });

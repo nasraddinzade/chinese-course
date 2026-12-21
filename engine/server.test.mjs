@@ -16,7 +16,7 @@ function toyPack() {
     words: ['а', 'б', 'в'].map((x) => ({ id: `w-${id}${x}`, w: x, ru: x, audio: KEY })), exercises: [{ id: `${id}-e1`, type: 'choice', options: ['да', 'нет', 'ну'], answer: 'да' }],
     grammar: [{ id: `g-${id}`, title: 'g', lines: [{ n: 0, part: 'фраза' }], examples: [1, 2, 3].map((k) => ({ text: `п${id}${k}`, ru: `р${k}` })), mistakes: [{ right: 'так', wrong: 'сяк' }], exercise: { type: 'choice', options: ['да', 'нет', 'ну'], answer: 'да' } }] });
   const days = new Map(['1.1', '1.2'].map((id) => [id, day(id, 1)])), all = [...days.values()];
-  const content = { course: [{ n: 1, ready: true, title: 'Урок', days: [...days.keys()].map((id) => ({ id })) }, { n: 2, ready: false, days: [] }], days, words: new Map(all.flatMap((d) => d.words.map((w) => [w.id, w]))), lines: new Map(all.flatMap((d) => d.dialogue.map((l) => [l.id, { ...l, day: d.id, lesson: 1 }]))), points: new Map(all.flatMap((d) => d.grammar.map((g) => [g.id, { ...g, day: d.id, lesson: 1 }]))), allPoints: all.map((d) => ({ id: `g-${d.id}` })), drills: new Map([['d1', { id: 'd1' }]]), annotate: () => null };
+  const content = { course: [{ n: 1, ready: true, title: 'Урок', days: [...days.keys()].map((id) => ({ id })) }, { n: 2, ready: false, days: [] }], days, words: new Map(all.flatMap((d) => d.words.map((w) => [w.id, { ...w, day: d.id, lesson: 1 }]))), lines: new Map(all.flatMap((d) => d.dialogue.map((l) => [l.id, { ...l, day: d.id, lesson: 1 }]))), points: new Map(all.flatMap((d) => d.grammar.map((g) => [g.id, { ...g, day: d.id, lesson: 1 }]))), allPoints: all.map((d) => ({ id: `g-${d.id}` })), drills: new Map([['d1', { id: 'd1' }]]), annotate: () => null };
   return { id: 'toy', title: 'Игрушечный', speech: 'ru', load: () => content, analyzer: () => ({}), reference: (c, k) => (k === KEY ? { key: k } : null), checkTyped: (l, s) => ({ ok: l.text === s, empty: !s.trim() }), drills: () => [{ ref: 'd1' }], drillCard: () => ({ ref: 'd1' }) };
 }
 async function open(t, { dbPath, voice } = {}) {
@@ -79,4 +79,31 @@ test('разбор голоса: процесс упал или его нет �
   const none = createAnalyzer({ command: 'нет-такой-программы', args: [] }); assert.match((await none.ask({})).error, /не запустился|недоступен/);
   const js = "process.stdout.write('{\"ready\":true}\\n');process.stdin.on('data',d=>{const q=JSON.parse(d);if(q.die)process.exit(3);process.stdout.write(JSON.stringify({id:q.id,ok:1})+'\\n')})";
   const a = createAnalyzer({ command: process.execPath, args: ['-e', js] }); assert.equal((await a.ask({})).ok, 1); assert.match((await a.ask({ die: 1 })).error, /остановился/); assert.equal((await a.ask({})).ok, 1); a.stop();
+});
+
+test('обнуление: без точной фразы ничего не пропадает', async (t) => {
+  const { call, dir } = await open(t), s = await call('POST', '/session'); await run(call, s); const was = await call('GET', '/progress');
+  for (const [scope, id, phrase] of [['course', null, ''], ['course', null, 'да'], ['course', null, 'урок 1'], ['lesson', '1', 'урок 11'], ['lesson', '1', undefined], ['day', '1.1', 'день 1.2']]) assert.equal((await call('POST', '/reset', { scope, id, phrase })).code, 400, String(phrase));
+  assert.equal((await call('POST', '/reset', { scope: 'day', id: '9.9', phrase: 'день 9.9' })).code, 404); assert.equal((await call('POST', '/reset', { scope: 'lesson', id: '2', phrase: 'урок 2' })).code, 404); assert.equal((await call('GET', '/reset?scope=all')).code, 404);
+  assert.deepEqual(await call('GET', '/progress'), was); assert.ok(!fs.existsSync(path.join(dir, 'backups')));
+});
+test('обнулить день: пропадает только он, серия цела, занятие снова начинается с него, возврат точный', async (t) => {
+  const { call } = await open(t); for (let i = 0; i < 2; i++) { const s = await call('POST', '/session'); await run(call, s); await call('POST', `/session/${s.id}/finish`); }
+  const was = await call('GET', '/progress'); assert.equal(was.days.done, 2); assert.equal(was.words.met, 6);
+  const p = await call('GET', '/reset?scope=day&id=1.1'); assert.equal(p.phrase, 'день 1.1'); assert.deepEqual([p.lost.done, p.lost.words, p.lost.points, p.lost.lines], [1, 3, 1, 4]);
+  const r = await call('POST', '/reset', { scope: 'day', id: '1.1', phrase: ' День 1,1 ' }); assert.ok(r.ok);
+  const now = await call('GET', '/progress'); assert.equal(now.days.done, 1); assert.equal(now.words.met, 3); assert.equal(now.game.streak.days, 1); assert.equal(was.game.xp - now.game.xp, 125);
+  assert.equal((await call('GET', '/state')).plan.steps.find((x) => x.day).day, '1.1'); assert.equal((await call('GET', '/reset?scope=day&id=1.1')).empty, true);
+  assert.ok((await call('POST', '/reset/undo', { backup: r.backup })).ok); assert.deepEqual(await call('GET', '/progress'), was);
+});
+test('обнулить урок и весь курс: незаконченное занятие уходит, настройки остаются', async (t) => {
+  const { call } = await open(t); await call('PUT', '/settings', { reviewCap: 20 }); const s = await call('POST', '/session'); await run(call, s);
+  assert.equal((await call('GET', '/reset?scope=lesson&id=1')).lost.session, true);
+  assert.ok((await call('POST', '/reset', { scope: 'lesson', id: '1', phrase: 'урок 1' })).ok); let st = await call('GET', '/state'); assert.equal(st.session, null); assert.equal((await call('GET', '/progress')).words.met, 0);
+  await run(call, await call('POST', '/session')); assert.ok((await call('POST', '/reset', { scope: 'course', phrase: 'весь курс' })).ok);
+  st = await call('GET', '/state'); const p = await call('GET', '/progress'); assert.equal(st.settings.reviewCap, 20); assert.deepEqual([p.game.xp, p.game.streak.days, p.days.done, p.words.met, p.points.met], [0, 0, 0, 0, 0]);
+});
+test('возврат закрыт, если после обнуления уже занимались; чужое имя файла не проходит', async (t) => {
+  const { call } = await open(t); await run(call, await call('POST', '/session')); const r = await call('POST', '/reset', { scope: 'course', phrase: 'весь курс' });
+  await new Promise((x) => setTimeout(x, 5)); await call('POST', '/session'); assert.equal((await call('POST', '/reset/undo', { backup: r.backup })).code, 409); assert.equal((await call('POST', '/reset/undo', { backup: '../db.sqlite' })).code, 404);
 });

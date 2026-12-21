@@ -9,5 +9,6 @@ export default function Settings() {
     <h3>Скорость звука</h3>{opt('speed', [[0.75, '0,75'], [1, '1,0']])}
     <h3>Оформление</h3>{opt('theme', [['auto', 'Как в системе'], ['light', 'Светлое'], ['dark', 'Тёмное']])}
     <h3>Клавиши</h3><table className="wordlist"><tbody>{KEYS.map(([k, t]) => <tr key={t}><td><kbd>{k}</kbd></td><td>{t}</td></tr>)}</tbody></table>
+    <h3>Начать заново</h3><p><a href="#/reset">Обнулить день, урок или весь курс</a></p><p className="soft">Случайно не получится: понадобится вписать подтверждение.</p>
     <h3>Чей это звук</h3><p className="soft">{credits}</p></section>;
 }

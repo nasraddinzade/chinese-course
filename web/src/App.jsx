@@ -11,6 +11,7 @@ import Points from './screens/Points.jsx';
 import Trainer from './screens/Trainer.jsx';
 import Progress from './screens/Progress.jsx';
 import Settings from './screens/Settings.jsx';
+import Reset from './screens/Reset.jsx';
 import Review from './steps/Review.jsx';
 
 const NAV = [['/', 'Сегодня'], ['/course', 'Курс'], ['/points', 'Грамматика'], ['/tones', drills.title], ['/review', 'Повторение'], ['/progress', 'Успехи'], ['/settings', 'Настройки']];
@@ -32,11 +33,11 @@ export default function App() {
   const ctx = useMemo(() => ({ state, settings, reload: load, go: (p) => { location.hash = p; }, openWord: (token, from) => setWord({ token, from }),
     setSettings: (patch) => { setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })); api('/settings', { method: 'PUT', body: patch }).catch((e) => setError(e.message)); } }), [state, load]);
   if (!state) return <main className="page"><Loading error={error} />{error && <button onClick={load}>Попробовать снова</button>}</main>;
-  const [, a, b, c] = path.split('/'), screen = a === 'session' ? <Session /> : a === 'course' ? <Course /> : a === 'day' ? <Lesson key={b} id={b} step={c || undefined} /> : a === 'points' ? <Points id={b} /> : a === 'tones' ? <Trainer /> : a === 'review' ? <Review state={{}} save={() => {}} done={() => { location.hash = '/'; }} /> : a === 'progress' ? <Progress /> : a === 'settings' ? <Settings /> : <Today />;
-  const root = '/' + (a === 'day' ? 'course' : a || '');
+  const [, a, b, c] = path.split('/'), screen = a === 'session' ? <Session /> : a === 'course' ? <Course /> : a === 'day' ? <Lesson key={b} id={b} step={c || undefined} /> : a === 'points' ? <Points id={b} /> : a === 'tones' ? <Trainer /> : a === 'review' ? <Review state={{}} save={() => {}} done={() => { location.hash = '/'; }} /> : a === 'progress' ? <Progress /> : a === 'settings' ? <Settings /> : a === 'reset' ? <Reset scope={b} id={c} /> : <Today />;
+  const root = '/' + (a === 'day' ? 'course' : a === 'reset' ? 'settings' : a || '');
   return <AppCtx.Provider value={ctx}><div className={`shell ${a === 'session' ? 'focus' : ''}`}>
     <header className="side"><a className="brand" href="#/"><Mark /><span>{state.pack.title}</span></a>{a !== 'session' && <nav aria-label="Разделы">{NAV.map(([p, t]) => <a key={p} href={'#' + p} aria-current={root === p ? 'page' : undefined}>{t}{p === '/review' && state.due > 0 && <small>{state.due}</small>}</a>)}</nav>}</header>
-    <main className="page">{error && <div className="msg err" role="alert">{error}</div>}<Guard key={path}>{screen}</Guard></main>
+    <main className="page">{error && <div className="msg err" role="alert">{error}</div>}<Guard key={a === 'reset' ? a : path}>{screen}</Guard></main>
     {word && <WordCard token={word.token} from={word.from} close={() => setWord(null)} />}
   </div></AppCtx.Provider>;
 }

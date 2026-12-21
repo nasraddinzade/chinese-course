@@ -22,7 +22,7 @@
 
 - `course`: `[{ n, level, title, topic, can, ready, days: [{ id, title }] }]`, весь план, включая ещё не написанные уроки.
 - `days`: `Map` id → день: `dialogue`, `listen`, `words`, `grammar`, `exercises`, `real`, `know`, `lesson`, `lessonTitle`, `level`.
-- `words`, `lines`, `points`, `drills`: `Map` id → то, что можно повторять. Эти id лежат в базе, поэтому менять их у готовых уроков нельзя.
+- `words`, `lines`, `points`, `drills`: `Map` id → то, что можно повторять. Эти id лежат в базе, поэтому менять их у готовых уроков нельзя. У слов, фраз и конструкций обязательны `day` и `lesson`: по ним работает обнуление дня и урока.
 - `allPoints`: все конструкции курса для карты грамматики.
 - `annotate(text)`: слова строки с чтением или `null`, если строка не на изучаемом языке.
 
