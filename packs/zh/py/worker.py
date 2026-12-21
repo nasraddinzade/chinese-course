@@ -16,7 +16,7 @@ sys.stdin.reconfigure(encoding="utf-8")
 sys.stdout.reconfigure(encoding="utf-8")
 import numpy as np
 import soundfile as sf
-from asr import SenseVoice, ToneZipformer
+from asr import DATA, SenseVoice, ToneZipformer
 from pinyin import align, hanzi_to_syls, same_base
 from tonelib import ToneJudge, clean, contour, pitch, speaker_stats, speech_span, syllable_features, to_mono16, transfer_bounds, voiced_seconds, voiced_span
 
@@ -80,7 +80,10 @@ def analyse(q, sense, tones):
     ok_text = {i for i, j in align(base, got, same_base) if i is not None and j is not None and same_base(base[i], got[j]) == 0}
     pairs = {i: j for i, j in align(base, heard, same_base) if i is not None and j is not None}
     ok_tone = {i for i, j in pairs.items() if same_base(base[i], heard[j]) == 0}
-    me, count = my_voice(q.get("history", []))
+    past = q.get("history")
+    if past is not None and len(past) < 12:  # в приложении записей ещё мало: голос уже знаком по пробам
+        past = past + [str(p) for p in sorted((DATA / "probes" / "recordings").glob("s-*/*.wav"))[-30:]]
+    me, count = my_voice(past or [])
     st = me or speaker_stats([f])
     if st is None:
         return {"error": "Слишком мало голоса, чтобы разобрать. Скажите фразу целиком."}
@@ -105,6 +108,9 @@ def analyse(q, sense, tones):
             else:  # в словах тон лучше слышит вторая модель, высота только подтверждает
                 item["verdict"] = "ok" if second == w or w == 5 or (second is not None and not against) else "wrong" if against and best != w and count >= 4 else "unsure"
         syls.append(item)
+    single = len(syls) == 1  # один слог модели слов узнают плохо, а нужен там тон: судим только мелодию
+    if single:
+        syls[0]["ok"] = True
     share = sum(s["ok"] for s in syls) / max(1, len(syls))
 
     def line(tt, ff, s, sp):
@@ -115,7 +121,7 @@ def analyse(q, sense, tones):
                 out += [[round(float(tt[k]), 3), round(float((12 * np.log2(ff[k]) - s["mid"]) / s["range"]), 3)] for k in g]
         return out
 
-    return {"accept": bool(share >= ENOUGH), "share": round(share, 2), "heard": text, "syls": syls, "calibrated": count >= 4, "recordings": count,
+    return {"accept": syls[0]["verdict"] != "wrong" if single else bool(share >= ENOUGH), "single": single, "share": round(share, 2), "heard": text, "syls": syls, "calibrated": count >= 4, "recordings": count,
             "me_line": line(t, f, st, spans), "ref_line": line(rt, rf, rs, r["bounds"]), "me_spans": [[round(a, 3), round(b, 3)] for a, b in spans], "ref_spans": r["bounds"], "all": want,
             "me_len": round(len(x) / 16000, 3), "ref_len": round(len(rx) / 16000, 3)}
 

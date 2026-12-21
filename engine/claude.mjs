@@ -45,14 +45,14 @@ export function systemFile(text) {
 }
 
 /** Один запрос. Возвращает { text, usage, ms, limits }. */
-export function askClaude({ system, user, model = 'opus', effort = 'medium' }) {
+export function askClaude({ system, user, model = 'opus', effort = 'medium', bin = ['claude'] }) {
   const sys = systemFile(system);
   const args = ['-p', '--model', model, '--effort', effort, '--no-session-persistence', '--system-prompt-file', sys, '--tools', '',
     '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disable-slash-commands', '--setting-sources', '',
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages'];
   return new Promise((resolve, reject) => {
     const t0 = Date.now();
-    const child = spawn('claude', args, { cwd: WORK_DIR, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(bin[0], [...bin.slice(1), ...args], { cwd: WORK_DIR, env: cleanEnv(), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let buf = '', err = '', last = '', result = null, limits = null, killed = '', idle;
     const kick = () => { clearTimeout(idle); idle = setTimeout(() => { killed = 'нет ответа 3 минуты'; child.kill(); }, IDLE_MS); };
     const hard = setTimeout(() => { killed = 'ответ дольше 20 минут'; child.kill(); }, HARD_MS);

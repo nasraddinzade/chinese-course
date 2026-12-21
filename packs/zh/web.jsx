@@ -48,7 +48,7 @@ export function VoiceFeedback({ r }) {
   const [open, setOpen] = useState(null), spoken = r.syls, missed = spoken.filter((s) => !s.ok), wrong = spoken.filter((s) => s.ok && s.verdict === 'wrong');
   const X = (t) => L + ((W - 2 * L) * t) / r.ref_len; let n = -1;
   return <div className="voice">
-    <p className={r.accept ? 'good' : 'warn'}><b>{r.accept ? missed.length ? 'Вас поняли, но не всё расслышали.' : 'Вас поняли.' : 'Пока не разобрать.'}</b> {r.heard ? <>Услышано: <span className="zh s" lang="zh-CN">{r.heard}</span></> : 'Слов не услышано.'}</p>
+    {r.single ? <p className={spoken[0].verdict === 'ok' ? 'good' : 'warn'}><b>{{ ok: 'Мелодия похожа.', wrong: 'Мелодия другая.', unsure: 'Не уверен.' }[spoken[0].verdict]}</b> Сравните свою линию с диктором.</p> : <p className={r.accept ? 'good' : 'warn'}><b>{r.accept ? missed.length ? 'Вас поняли, но не всё расслышали.' : 'Вас поняли.' : 'Пока не разобрать.'}</b> {r.heard ? <>Услышано: <span className="zh s" lang="zh-CN">{r.heard}</span></> : 'Слов не услышано.'}</p>}
     <div className="legend"><span><i className="me" />вы</span><span><i className="ref" />диктор</span></div>
     <svg className="curve" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Мелодия: вы и диктор">
       {[['выше', 0.5], ['середина голоса', 0], ['ниже', -0.5]].map(([name, v]) => <g key={v}><line x1={L} x2={W - L} y1={y(v)} y2={y(v)} className="grid" /><text x={L + 2} y={y(v) - 5}>{name}</text></g>)}

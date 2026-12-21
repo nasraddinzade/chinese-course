@@ -14,7 +14,7 @@ export default function Review({ state, save, done, inSession }) {
   const c = q[0], total = n.ok + n.bad + q.length;
   const answer = async (ok) => {
     if (!c.retry) try { await api('/answer', { body: { kind: c.kind, ref: c.ref, ok, data: { mode: c.mode } } }); setErr(''); } catch (e) { setErr(`${e.message} Ответ не записан.`); return; }
-    const m = c.retry ? n : { ok: n.ok + (ok ? 1 : 0), bad: n.bad + (ok ? 0 : 1) }; setN(m); save(m); setQ([...q.slice(1), ...(ok ? [] : [{ ...c, retry: (c.retry || 0) + 1 }])]);
+    const m = c.retry ? n : { ok: n.ok + (ok ? 1 : 0), bad: n.bad + (ok ? 0 : 1) }; setN(m); save(m); setQ([...q.slice(1), ...(ok || c.retry >= 2 ? [] : [{ ...c, retry: (c.retry || 0) + 1 }])]);
   };
   if (!c) return <section><h2>Повторение</h2>{n.ok + n.bad ? <p>Готово: вспомнили {n.ok} из {n.ok + n.bad}. {n.bad > 0 && 'Остальное вернётся завтра.'}</p> : <p>На сегодня повторять нечего.</p>}{data.moved > 0 && <p className="soft">За пропуск накопилось ещё {plural(data.moved, 'карточка', 'карточки', 'карточек')}. Они разложены по ближайшим дням, чтобы не навалилось сразу.</p>}<DoneButton done={() => done(n)} inSession={inSession} /></section>;
   return <section><h2>Повторение</h2><Bar value={(n.ok + n.bad) / total} label="Повторение" /><p className="soft">Осталось {q.length}{c.retry ? '. Ещё раз то, что забылось' : ''}</p>{err && <Msg>{err}</Msg>}<Card key={`${c.kind}${c.ref}${c.retry || 0}`} c={c} answer={answer} /></section>;

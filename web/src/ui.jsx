@@ -7,7 +7,7 @@ import { play, stop } from './audio.js';
 export const AppCtx = createContext(null);
 export const useApp = () => useContext(AppCtx);
 
-const stack = [];
+const stack = []; let order = 0;
 addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.target.type !== 'checkbox';
@@ -15,8 +15,10 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'BUTTON' && e.code === 'Enter') return;
   for (let i = stack.length - 1; i >= 0; i--) { const m = stack[i].current, f = m[e.code]; if (f && (!typing || m.typing?.includes(e.code))) { e.preventDefault(); if (!e.repeat) f(e); return; } if (m.modal) return; }
 });
-/** Клавиши по месту на клавиатуре (KeyP), поэтому работают и в русской раскладке. Верхний экран отвечает первым. */
-export function useKeys(map) { const r = useRef(map); r.current = map; useEffect(() => { stack.push(r); return () => { stack.splice(stack.indexOf(r), 1); }; }, []); }
+// Клик мышью не оставляет фокус на кнопке, иначе Enter нажимал бы её снова вместо «Дальше». У Tab всё как обычно.
+addEventListener('click', (e) => { if (e.detail > 0) e.target.closest?.('button')?.blur(); }, true);
+/** Клавиши по месту на клавиатуре (KeyP), поэтому работают и в русской раскладке. Первым отвечает самый вложенный экран: он рисуется после родителя, поэтому порядок берём по первому показу. */
+export function useKeys(map) { const r = useRef(null); if (!r.current) r.n = ++order; r.current = map; useEffect(() => { stack.push(r); stack.sort((a, b) => a.n - b.n); return () => { stack.splice(stack.indexOf(r), 1); }; }, []); }
 
 export const Kbd = ({ children }) => <kbd aria-hidden="true">{children}</kbd>;
 export const Msg = ({ kind = 'err', children }) => <div className={`msg ${kind}`} role={kind === 'err' ? 'alert' : 'status'}>{children}</div>;

@@ -74,8 +74,8 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
     const ref = /^[a-f0-9]{16}$/.test(req.params.key) && pack.reference(content, req.params.key, audioDir); if (!ref) return bad(reply, 'Нет образца для сравнения', 404);
     if (!Buffer.isBuffer(req.body) || req.body.length < 1000) return bad(reply, 'Пустая запись: проверьте микрофон');
     const day = dayOf(), dir = path.join(voiceDir, day), name = `${req.params.key}-${Date.now()}.wav`, file = path.join(dir, name); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, req.body);
-    const r = await voice.ask({ path: file, ref, history: recent() });
     const test = 'test' in req.query; // проверка без микрофона: чужой голос не должен попасть в картину голоса ученика
+    const r = await voice.ask({ path: file, ref, history: test ? null : recent() });
     if (r.error || test) fs.rmSync(file, { force: true }); else if (r.accept) game.add('voice', 1, { key: req.params.key });
     return { ...r, file: r.error || test ? null : `${day}/${name}` };
   });
