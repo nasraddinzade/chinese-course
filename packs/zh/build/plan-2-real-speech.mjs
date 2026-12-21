@@ -5,8 +5,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { askClaude, parseJson, DATA_DIR } from '../probes/content/claude.mjs';
-import { han, pinyinIssues } from '../probes/content/check.mjs';
+import { askClaude, parseJson, DATA_DIR } from '../../../engine/claude.mjs';
+import { han, pinyinIssues } from '../pinyin.mjs';
 
 const CACHE = path.join(DATA_DIR, 'curriculum'), JSON_ONLY = 'Отвечай только валидным JSON, без пояснений и markdown. Внутри строк вместо прямых кавычек ставь «».';
 const plan = JSON.parse(fs.readFileSync('content/zh/curriculum.json', 'utf8'));

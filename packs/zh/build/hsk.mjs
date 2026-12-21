@@ -1,7 +1,7 @@
 // Списки HSK: новый экзаменационный (ноябрь 2025), стандарт 2021 года (GF0025-2021) и старый HSK 2.0.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from './claude.mjs';
+import { DATA_DIR } from '../../../engine/claude.mjs';
 
 const dir = path.join(DATA_DIR, 'hsk');
 

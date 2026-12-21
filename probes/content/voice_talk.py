@@ -36,7 +36,7 @@ def spoken(text, py):
         text = text.replace(w, {w: chr(0xE000 + i) for i, w in enumerate(LATIN)}[w])
     if re.search(r"[A-Za-z]", text):
         raise SystemExit(f"Не знаю, как читать латиницу: {text}. Добавьте слово в LATIN.")
-    js = "import('./probes/content/check.mjs').then(m=>console.log(JSON.stringify(m.syllables(process.argv[1]))))"
+    js = "import('./packs/zh/pinyin.mjs').then(m=>console.log(JSON.stringify(m.syllables(process.argv[1]))))"
     raw = json.loads(subprocess.run(["node", "-e", js, py], capture_output=True, text=True, encoding="utf-8", cwd=HERE.parents[1]).stdout)
     s = [x.replace("ü", "v") for x in raw]
     out, k, han = [], 0, []

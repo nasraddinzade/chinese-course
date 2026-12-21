@@ -2,9 +2,9 @@
 // двусложные слова: Yue Tan (audio-cmn, CC BY-SA 4.0). Качаем только нужное, уже скачанное пропускаем.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from '../content/claude.mjs';
-import { parseCsv } from '../content/hsk.mjs';
-import { syllables } from '../content/check.mjs';
+import { DATA_DIR } from '../../engine/claude.mjs';
+import { parseCsv } from '../../packs/zh/build/hsk.mjs';
+import { syllables } from '../../packs/zh/pinyin.mjs';
 
 const OUT = path.join(DATA_DIR, 'probes', 'tones', 'human');
 const CMN = 'https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/', DAV = 'https://raw.githubusercontent.com/davinfifield/mp3-chinese-pinyin-sound/master/mp3/';

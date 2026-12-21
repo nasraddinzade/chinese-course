@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { pinyinIssues } from '../../probes/content/check.mjs';
+import { pinyinIssues } from '../../packs/zh/pinyin.mjs';
 
 const plan = JSON.parse(fs.readFileSync(new URL('./curriculum.json', import.meta.url), 'utf8'));
 const days = plan.lessons.flatMap((l) => l.days);

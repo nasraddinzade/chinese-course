@@ -12,8 +12,20 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fontsource/golos-text": "^5.3.1",
+    "@fontsource/noto-sans-sc": "^5.3.2",
+    "@fontsource/noto-serif-sc": "^5.3.2",
+    "better-sqlite3": "^13.2.0",
+    "fastify": "^5.12.10",
     "jsonrepair": "^3.15.0",
     "pinyin-pro": "^3.29.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vosk-browser": "^0.0.8"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.5"
   }
 }

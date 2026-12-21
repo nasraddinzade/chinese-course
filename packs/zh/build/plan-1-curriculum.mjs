@@ -4,8 +4,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { askClaude, parseJson, DATA_DIR } from '../probes/content/claude.mjs';
-import { parseCsv, forms, loadHsk } from '../probes/content/hsk.mjs';
+import { askClaude, parseJson, DATA_DIR } from '../../../engine/claude.mjs';
+import { parseCsv, forms, loadHsk } from './hsk.mjs';
 
 const OUT = 'content/zh/curriculum.json', CACHE = path.join(DATA_DIR, 'curriculum');
 fs.mkdirSync(CACHE, { recursive: true });

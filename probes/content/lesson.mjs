@@ -1,8 +1,8 @@
 // Проба 0.4: один пробный урок через claude -p.  node probes/content/lesson.mjs <модель> <файл>
 import fs from 'node:fs';
 import path from 'node:path';
-import { askClaude, parseJson, DATA_DIR } from './claude.mjs';
-import { loadHsk } from './hsk.mjs';
+import { askClaude, parseJson, DATA_DIR } from '../../engine/claude.mjs';
+import { loadHsk } from '../../packs/zh/build/hsk.mjs';
 
 const [model = 'opus', outName = model] = process.argv.slice(2);
 

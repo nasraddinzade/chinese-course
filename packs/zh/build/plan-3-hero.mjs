@@ -3,23 +3,14 @@
 // Слова и грамматика по дням остаются на местах, меняются герой, сцены, живые ответы, надписи и тонкости.
 import fs from 'node:fs';
 import path from 'node:path';
-import { askClaude, parseJson, DATA_DIR } from '../probes/content/claude.mjs';
-import { han, pinyinIssues } from '../probes/content/check.mjs';
-import { loadHsk } from '../probes/content/hsk.mjs';
+import { askClaude, parseJson, DATA_DIR } from '../../../engine/claude.mjs';
+import { han, pinyinIssues } from '../pinyin.mjs';
+import { loadHsk } from './hsk.mjs';
+import { HERO, CAST, WHO } from './story.mjs';
 
 const CACHE = path.join(DATA_DIR, 'curriculum'), NOTES = 'research_notes/Жизнь в Китае для иностранца/';
 const JSON_ONLY = 'Отвечай только валидным JSON, без пояснений и markdown. Внутри строк вместо прямых кавычек ставь «».';
 const plan = JSON.parse(fs.readFileSync('content/zh/curriculum.json', 'utf8')), hsk = loadHsk();
-export const HERO = { name: '艾明', py: 'Ài Míng', ru: 'Эмин', who: 'разработчик из Баку, живёт в Ташкенте: сайты, мобильные приложения, интеграции, ИИ-агенты; приезжает в Китай путешествовать' };
-const CAST = [HERO,
-  { name: '王雷', py: 'Wáng Léi', ru: 'Ван Лэй', who: 'независимый разработчик из Ханчжоу, познакомился с Эмином в интернете, потом друг и возможный партнёр' },
-  { name: '刘芳', py: 'Liú Fāng', ru: 'Лю Фан', who: 'жена Ван Лэя, учительница начальной школы' },
-  { name: '李阿姨', py: 'Lǐ āyí', ru: 'тётя Ли', who: 'хозяйка гостевой квартиры в Ханчжоу, где Эмин останавливается' },
-  { name: '陈小明', py: 'Chén Xiǎomíng', ru: 'Чэнь Сяомин', who: 'студент-магистрант, снимает соседнюю комнату, языковой партнёр Эмина' },
-  { name: '赵师傅', py: 'Zhào shīfu', ru: 'мастер Чжао', who: 'водитель и мастер на все руки, старый друг тёти Ли' }];
-const WHO = `Герой курса: ${HERO.ru} (${HERO.name}), мужчина, 28 лет, ${HERO.who}. Китайского сначала не знает. Говорит с людьми на улице, решает бытовые вопросы, договаривается, знакомится с местными разработчиками. Другие герои: ${CAST.slice(1).map((c) => `${c.ru} (${c.name}), ${c.who}`).join('; ')}.
-Рамки жизни героя: въезжает без визы, до 30 дней за поездку. Он НЕ работает в Китае: нет начальника, зарплаты, больничного, отпуска, вида на жительство, счёта в китайском банке, годового договора аренды. Деловые встречи, знакомства, хакатон, обсуждение совместного проекта можно. Платит иностранными Visa и Mastercard через Alipay и WeChat. Дорогу ищет в телефоне, прохожих о ней не спрашивает. К молодому мужчине обращаются 帅哥, 小伙子, 兄弟.`;
-
 async function step(name, system, user, check, tries = 3) {
   const file = path.join(CACHE, name + '.json');
   if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -91,7 +82,7 @@ const [real, screens, know] = await Promise.all([
 
 // ---- Сборка ----
 const R = new Map(real.flatMap((x) => x.lessons).map((l) => [l.n, l])), SC = new Map(screens.flatMap((x) => x.lessons).map((l) => [l.n, l.screen]));
-plan.cast = CAST;
+plan.cast = CAST.map(({ sex, ...c }) => c);
 for (const g of plan.grammar) g.example = g.example.replaceAll('安娜', HERO.name).replaceAll('俄罗斯', '阿塞拜疆');
 for (const l of plan.lessons) {
   const s = story.lessons[l.n - 1], { can, hear, twist, save } = R.get(l.n);

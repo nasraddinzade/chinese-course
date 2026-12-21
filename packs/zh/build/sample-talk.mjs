@@ -1,7 +1,7 @@
 // Пример живого разговора: ученик говорит простыми словами, ему отвечают по-настоящему.  node scripts/sample-talk.mjs 10.1
 import fs from 'node:fs';
-import { askClaude, parseJson } from '../probes/content/claude.mjs';
-import { han, pinyinIssues, segment } from '../probes/content/check.mjs';
+import { askClaude, parseJson } from '../../../engine/claude.mjs';
+import { han, pinyinIssues, segment } from '../pinyin.mjs';
 
 const id = process.argv[2] || '12.2', plan = JSON.parse(fs.readFileSync('content/zh/curriculum.json', 'utf8'));
 const H = plan.cast[0].ru, no = (d) => { const [a, b] = d.split('.').map(Number); return a * 2 + b; }, days = plan.lessons.flatMap((l) => l.days.map((d) => ({ ...d, l })));

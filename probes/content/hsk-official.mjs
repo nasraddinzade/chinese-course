@@ -1,8 +1,8 @@
 // Сверка открытых выгрузок с официальным PDF «HSK 考试大纲» (2025-11). Вход: текст PDF (pypdf).
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR } from './claude.mjs';
-import { loadHsk, forms } from './hsk.mjs';
+import { DATA_DIR } from '../../engine/claude.mjs';
+import { loadHsk, forms } from '../../packs/zh/build/hsk.mjs';
 
 const t = fs.readFileSync(path.join(DATA_DIR, 'hsk/syllabus-b/s.txt'), 'utf8').split('\n');
 const from = t.findIndex((l, i) => i > 2900 && l.includes('词汇大纲')), to = t.findIndex((l, i) => i > 20000 && l.includes('语法大纲'));
