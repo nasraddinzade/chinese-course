@@ -27,7 +27,7 @@ LAG = 3 * FRAME
 
 
 # Слова, которые разработчики вставляют в китайскую речь, в обозначениях Kokoro.
-LATIN = {"AI Agent": "ˌAˈI ˈAʤᵊnt", "AI": "ˌAˈI", "Agent": "ˈAʤᵊnt", "bug": "bˈʌɡ", "APP": "ˈæp", "API": "ˌApˌiˈI", "OK": "ˌOkˈA"}
+LATIN = {"AI Agent": "ˌAˈI ˈAʤᵊnt", "AI": "ˌAˈI", "Agent": "ˈAʤᵊnt", "bug": "bˈʌɡ", "APP": "ˈæp", "API": "ˌApˌiˈI", "OK": "ˌOkˈA", "K": "kˈA"}
 
 
 def phonemes(syl):
@@ -37,6 +37,7 @@ def phonemes(syl):
     b, t = base(syl), tone(syl)
     r = len(b) > 2 and b.endswith("r")
     b = b[:-1] if r else b
+    b = "en" if b in ("ng", "n", "m") else b  # 嗯
     ini, fin = to_initials(b, strict=True), to_finals(b, strict=True, v_to_u=False)
     fin = fin.replace("ü", "v").replace("ê", "ie")
     if fin == "i" and ini in ("z", "c", "s"):

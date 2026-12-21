@@ -1,4 +1,5 @@
-// Озвучка готовых уроков и сверка звука.   node packs/zh/build/voice.mjs [--procs 2]
+// Озвучка готовых уроков и сверка звука.   node packs/zh/build/voice.mjs [--procs 2] [--again]
+// --again перечитывает то, что сверка не подтвердила.
 // Слова и слоги берём у живых дикторов, фразы читает Kokoro по проверенному пиньиню. Каждый файл слушают две модели распознавания.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ for (const p of [...bank.pairs, ...bank.minimal.flat()]) add(WORD_VOICE, p.w, p.
 
 const index = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, 'utf8')) : { clips: {}, voices: {} };
 for (const k of Object.keys(index.clips)) if (!jobs.has(k)) delete index.clips[k];
-const todo = [...jobs.values()].filter((j) => !index.clips[j.key] || !fs.existsSync(j.out) || (j.split && index.clips[j.key].rough)).filter((j) => j.kind !== 'syllable' && j.kind !== 'drill' || !index.missing?.includes(j.key));
+const todo = [...jobs.values()].filter((j) => !index.clips[j.key] || !fs.existsSync(j.out) || (j.split && index.clips[j.key].rough) || (index.clips[j.key].miss.length > 0 && (process.argv.includes('--again') || (!index.clips[j.key].human && !index.clips[j.key].tried)))).filter((j) => j.kind !== 'syllable' && j.kind !== 'drill' || !index.missing?.includes(j.key));
 // Записи людей: что есть в audio-cmn, то и берём
 if (todo.some((j) => j.kind !== 'phrase')) {
   const have = new Set((await (await fetch('https://api.github.com/repos/hugolpz/audio-cmn/git/trees/HEAD?recursive=1')).json()).tree?.map((x) => x.path));

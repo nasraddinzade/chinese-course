@@ -34,6 +34,23 @@ def main():
         a, b = miss(hanzi_to_syls(text)), miss(heard)
         return text, sorted(a & b), len(a), heard
 
+    def sentences(parts, voice, speed):
+        """Каждое предложение отдельно: на стыке «！我» голос иногда съедает начало слога."""
+        chunks, cur = [], []
+        for p in parts:
+            cur.append(p)
+            if isinstance(p, str) and p in ".!?":
+                chunks.append(cur)
+                cur = []
+        chunks += [cur] if cur else []
+        audio, bounds, at = [], [], 0.0
+        for c in chunks:
+            x, b = kokoro.say(c, voice, speed)
+            audio.append(x)
+            bounds += [(s + at, e + at) for s, e in b]
+            at += len(x) / SR
+        return np.concatenate(audio), bounds
+
     for raw in sys.stdin:
         if not raw.strip():
             continue
@@ -65,14 +82,22 @@ def main():
             if x is None:
                 voice = "zf_001" if q["voice"] in ("yue", "chen") else q["voice"]
                 parts = q["parts"] if isinstance(q["parts"][-1], str) and q["parts"][-1] in ".!?" else q["parts"] + ["."]
-                x, bounds = kokoro.say(parts, voice)
-                y = to_mono16(x, SR)
-                text, miss, _, heard = listen(y, ref)
+                best = None
+                # Первый вариант обычный. Остальные нужны, только если какой-то слог не услышала ни одна модель.
+                for make in (lambda: kokoro.say(parts, voice), lambda: sentences(parts, voice, 1.0), lambda: kokoro.say(parts, voice, 1.08), lambda: sentences(parts, voice, 1.08)):
+                    x, bounds = make()
+                    y = to_mono16(x, SR)
+                    text, miss, _, heard = listen(y, ref)
+                    if best is None or len(miss) < len(best[4]):
+                        best = (x, bounds, y, text, miss, heard)
+                    if not miss:
+                        break
+                x, bounds, y, text, miss, heard = best
             sf.write(q["out"], level(x).astype(np.float32), SR, format="MP3")
             f = pitch(y)[1]
             st = 12 * np.log2(f[f > 0]) if (f > 0).sum() > 8 else None
             clip = {"file": Path(q["out"]).name, "voice": voice, "text": q["text"], "syl": names, "bounds": [[round(a, 3), round(b, 3)] for a, b in bounds], "seconds": round(len(x) / SR, 2),
-                    "human": human, "rough": rough, "heard": text, "tones": " ".join(heard), "miss": [ref[i] for i in miss], "semis": None if st is None else [round(float(v), 2) for v in np.percentile(st, [10, 90])]}
+                    "human": human, "rough": rough, "tried": True, "heard": text, "tones": " ".join(heard), "miss": [ref[i] for i in miss], "semis": None if st is None else [round(float(v), 2) for v in np.percentile(st, [10, 90])]}
             print(json.dumps({"key": q["key"], "clip": clip}, ensure_ascii=False), flush=True)
         except Exception as e:
             print(json.dumps({"key": q["key"], "error": f"{q['text']}: {type(e).__name__}: {e}"[:300]}, ensure_ascii=False), flush=True)

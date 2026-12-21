@@ -77,9 +77,13 @@ def align(ref, hyp, same):
     return out[::-1]
 
 
+# Одно и то же слово, записанное по-разному: 谁 читают shéi и shuí, 哦 распознаватель пишет как 哟, 嗯 бывает en, ng и n.
+TWINS = ({"shei", "shui"}, {"o", "yo"}, {"en", "ng", "n", "m"})
+
+
 def same_base(a, b):
     x, y = base(a), base(b)
-    if x == y:
+    if x == y or any(x in t and y in t for t in TWINS):
         return 0.0
     if strip_r(x) == strip_r(re.sub(r"(ng|n)$", "", y)) or strip_r(y) == strip_r(re.sub(r"(ng|n)$", "", x)):
         if x.endswith("r") or y.endswith("r"):
@@ -105,5 +109,6 @@ if __name__ == "__main__":  # самопроверка на заведомо и�
     assert merge_erhua(["wan2", "er5"]) == ["wanr2"]
     assert hanzi_to_syls("你好") == ["ni3", "hao3"]
     assert same_base("nar3", "na3") == 0 and same_base("hang2", "xing2") == 1
+    assert same_base("shei2", "shui2") == 0 and same_base("o5", "yo5") == 0 and same_base("shui3", "sui3") > 0
     assert [p for p in align(["a1", "b1"], ["a1"], same_base)] == [(0, 0), (1, None)]
     print("ok")
