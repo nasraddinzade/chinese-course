@@ -23,5 +23,6 @@ exit /b 0
 :fail
 echo.
 echo The course failed to start. See the messages above.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0failed.ps1"
 pause
 exit /b 1
