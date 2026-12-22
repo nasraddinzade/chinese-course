@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.1",
   "type": "module",
+  "license": "MIT",
   "description": "Локальное приложение для изучения китайского с нуля до бытового разговорного уровня",
   "scripts": {
     "setup": "node scripts/setup.mjs",

@@ -100,3 +100,7 @@ npm run probes
 ## Чей звук
 
 Слоги начитал Chen Wang, слова Yue Tan: проект [audio-cmn](https://github.com/hugolpz/audio-cmn), CC BY-SA 4.0. Фразы читает Kokoro-82M v1.1-zh (Apache 2.0).
+
+## Лицензия
+
+Код и тексты уроков: [MIT](LICENSE). Модели, записи дикторов и список слов HSK в репозиторий не входят, скачиваются отдельно и остаются под лицензиями своих авторов: Kokoro (Apache 2.0), audio-cmn и список HSK (CC BY-SA 4.0), SenseVoice и модель WeNetSpeech на условиях их страниц.
