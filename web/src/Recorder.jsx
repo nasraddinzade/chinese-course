@@ -1,4 +1,5 @@
 // Записать фразу и получить разбор. Отказ микрофона не останавливает занятие.
+import { tr } from './i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { VoiceFeedback } from '@pack/web.jsx';
 import { api } from './api.js';
@@ -26,9 +27,9 @@ export function Recorder({ audio, rate = 1, onResult, onState }) {
   const toggle = () => (rec.current ? finish() : start()), on = st === 'rec' || st === 'wait';
   useKeys({ KeyR: toggle, KeyM: () => r?.file && play(null, { url: `/voice/${r.file}` }) });
   return <div className="recorder">
-    <div className="row"><button className={on ? 'recbtn on' : 'recbtn'} disabled={st === 'busy'} onClick={toggle}><i aria-hidden="true" />{st === 'busy' ? 'Слушаю запись…' : st === 'wait' ? 'Включаю микрофон…' : st === 'rec' ? 'Готово' : r || err ? 'Записать ещё раз' : 'Записать себя'}<Kbd>R</Kbd></button>
-      {on && <><span className="level" aria-hidden="true"><i ref={level} /></span><b role="status">{st === 'rec' ? 'Говорите' : ''}</b></>}
-      {r?.file && <button onClick={() => play(null, { url: `/voice/${r.file}` })}>Моя запись<Kbd>M</Kbd></button>}{r && <button onClick={() => play(audio, { rate })}>Диктор<Kbd>пробел</Kbd></button>}</div>
+    <div className="row"><button className={on ? 'recbtn on' : 'recbtn'} disabled={st === 'busy'} onClick={toggle}><i aria-hidden="true" />{st === 'busy' ? tr('Слушаю запись…') : st === 'wait' ? tr('Включаю микрофон…') : st === 'rec' ? tr('Готово') : r || err ? tr('Записать ещё раз') : tr('Записать себя')}<Kbd>R</Kbd></button>
+      {on && <><span className="level" aria-hidden="true"><i ref={level} /></span><b role="status">{st === 'rec' ? tr('Говорите') : ''}</b></>}
+      {r?.file && <button onClick={() => play(null, { url: `/voice/${r.file}` })}>{tr('Моя запись')}<Kbd>M</Kbd></button>}{r && <button onClick={() => play(audio, { rate })}>{tr('Диктор')}<Kbd>{tr('пробел')}</Kbd></button>}</div>
     {err && <Msg>{err}</Msg>}{r && !r.error && <VoiceFeedback r={r} />}
   </div>;
 }

@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { localize } from './localize.mjs';
 import { syllables, phraseSyllables, segment, spoken, mark, han } from './pinyin.mjs';
 
 /** Голоса: у каждого героя свой, у эпизодических людей по полу и по кругу. */
@@ -66,7 +67,8 @@ function withSyllables(tokens, text) {
 }
 
 /** contentDir — уроки из репозитория, audioDir — готовый звук. Возвращает содержимое в виде, который понимает движок. */
-export function loadContent({ contentDir, audioDir }) {
+export function loadContent({ contentDir, audioDir, lang = 'ru', t: tt = (s) => s }) {
+  const own = lang !== 'ru', dir = path.join(contentDir, 'i18n', lang), planDict = own ? readJson(path.join(dir, 'plan.json'), {}) : null, L = (s) => planDict?.[s] ?? s, missing = [];
   const plan = readJson(path.join(contentDir, 'curriculum.json')), index = readJson(path.join(audioDir, 'index.json'), { clips: {}, voices: {} }), clips = index.clips;
   const days = new Map(), words = new Map(), lines = new Map(), points = new Map(), drills = new Map(), course = [];
   // Словарь для разбивки фраз: весь план и всё, что размечено в репликах
@@ -74,7 +76,7 @@ export function loadContent({ contentDir, audioDir }) {
   for (const p of plan.lessons) {
     const l = readJson(path.join(contentDir, 'lessons', `${String(p.n).padStart(2, '0')}.json`), null);
     for (const d of l?.days || []) { for (const x of d.dialogue) for (const t of x.tokens) vocab.add(t.w); for (const w of [...d.listen, ...d.words]) vocab.add(w.w); }
-    course.push({ n: p.n, level: `HSK ${p.hsk}`, title: p.title, topic: p.topic, can: p.real.can, ready: !!l, days: p.days.map((d) => ({ id: d.id, title: d.title })) });
+    course.push({ n: p.n, level: `HSK ${p.hsk}`, title: L(p.title), topic: p.topic, can: L(p.real.can), ready: !!l, days: p.days.map((d) => ({ id: d.id, title: L(d.title) })) });
     if (!l) continue;
     for (const u of utterances(l)) {
       const key = audioKey(u.voice, u.text, u.py); if (clips[key]) u.x.audio = key;
@@ -82,15 +84,17 @@ export function loadContent({ contentDir, audioDir }) {
       u.x.text ??= u.text;
     }
     for (const x of l.real.screen) x.tokens = withSyllables(tokensOf(x.text, x.py, (w) => vocab.has(w)) || [], x.text);
+    // Голос выбран по русскому имени выше, поэтому перевод только теперь
+    if (own) localize(l, { ...readJson(path.join(dir, `${String(p.n).padStart(2, '0')}.json`), {}), ...planDict }, missing);
     for (const d of l.days) {
       const day = { ...d, lesson: l.n, level: `HSK ${l.hsk}`, lessonTitle: l.title, real: l.real, know: l.know };
-      day.words = d.words.map((w) => ({ ...w, level: w.hsk ? `HSK ${w.hsk}` : 'для жизни' })); days.set(d.id, day);
+      day.words = d.words.map((w) => ({ ...w, level: w.hsk ? `HSK ${w.hsk}` : tt('для жизни') })); days.set(d.id, day);
       for (const w of day.words) words.set(w.id, { ...w, day: d.id, lesson: l.n });
       for (const x of d.dialogue) lines.set(x.id, { ...x, day: d.id, lesson: l.n });
       for (const g of d.grammar) points.set(g.id, { ...g, day: d.id, lesson: l.n, level: `HSK ${g.hsk}` });
-      for (const w of d.listen) put(words, `w-${w.w}`, { id: `w-${w.w}`, ...w, day: d.id, lesson: l.n, level: 'на слух' });
+      for (const w of d.listen) put(words, `w-${w.w}`, { id: `w-${w.w}`, ...w, day: d.id, lesson: l.n, level: tt('на слух') });
       // Слово, по которому кликнули в реплике, тоже можно взять в повторение: пример — сама реплика.
-      for (const x of d.dialogue) for (const t of x.tokens) if (han(t.w)) { const known = clips[audioKey(WORD_VOICE, t.w, t.py)]; put(words, `w-${t.w}`, { id: `w-${t.w}`, w: t.w, text: t.w, py: t.py, ru: t.ru, tokens: [t], day: d.id, lesson: l.n, level: 'из диалога', audio: known ? audioKey(WORD_VOICE, t.w, t.py) : undefined, example: { text: x.text, py: x.tokens.map((q) => q.py).join(' '), ru: x.ru, tokens: x.tokens, audio: x.audio } }); }
+      for (const x of d.dialogue) for (const t of x.tokens) if (han(t.w)) { const known = clips[audioKey(WORD_VOICE, t.w, t.py)]; put(words, `w-${t.w}`, { id: `w-${t.w}`, w: t.w, text: t.w, py: t.py, ru: t.ru, tokens: [t], day: d.id, lesson: l.n, level: tt('из диалога'), audio: known ? audioKey(WORD_VOICE, t.w, t.py) : undefined, example: { text: x.text, py: x.tokens.map((q) => q.py).join(' '), ru: x.ru, tokens: x.tokens, audio: x.audio } }); }
     }
   }
   // Чтение для строк упражнений: слова из реплик и карточек, потом весь словарь курса, потом отдельные иероглифы.
@@ -104,11 +108,12 @@ export function loadContent({ contentDir, audioDir }) {
     for (const run of text.split(/___/)) { const t = segment(run, (w) => read.has(w)).map((w) => ({ w, py: read.get(w) || '' })), known = t.every((x) => x.py); if (known) try { out.push(...withSyllables(t, t.map((x) => x.w).join(''))); continue; } catch { /* ниже: без чтения */ } out.push(...t); }
     return out;
   };
-  const all = plan.grammar.map((g) => ({ id: g.id, pattern: g.pattern, ru: g.ru, level: `HSK ${g.hsk}`, day: g.day, ready: points.has(g.id) }));
+  const all = plan.grammar.map((g) => ({ id: g.id, pattern: L(g.pattern), ru: L(g.ru), level: `HSK ${g.hsk}`, day: g.day, ready: points.has(g.id) }));
   // Тренажёр тонов: только то, для чего есть живой звук
   const bank = readJson(path.join(contentDir, 'tones.json'), { bases: [], pairs: [], minimal: [] });
+  if (own) localize(bank.minimal, readJson(path.join(dir, 'tones.json'), {}), missing);
   for (const b of bank.bases) for (const t of [1, 2, 3, 4]) { const key = audioKey(SYLLABLE_VOICE, b + t, b + t); if (clips[key]) drills.set(`t-${b}${t}`, { id: `t-${b}${t}`, set: 'single', syl: [`${b}${t}`], py: mark(b + t), tones: [t], audio: key, base: b }); }
   for (const p of bank.pairs) { const key = audioKey(WORD_VOICE, p.w, p.py); if (clips[key]) drills.set(`p-${p.w}`, { id: `p-${p.w}`, set: 'pair', w: p.w, py: p.py, syl: p.syl, tones: p.syl.map((s) => Number(s.at(-1))), audio: key }); }
   for (const [i, m] of bank.minimal.entries()) for (const [k, x] of m.entries()) { const key = audioKey(WORD_VOICE, x.w, x.py), other = m.filter((_, j) => j !== k).filter((o) => clips[audioKey(WORD_VOICE, o.w, o.py)]); if (clips[key] && other.length) drills.set(`m-${i}-${k}`, { id: `m-${i}-${k}`, set: 'minimal', ...x, audio: key, others: other.map((o) => ({ ...o, audio: audioKey(WORD_VOICE, o.w, o.py) })) }); }
-  return { course, days, words, lines, points, allPoints: all, drills, clips, voices: index.voices, annotate, intro: readJson(path.join(contentDir, 'intro.json'), null) };
+  return { course, days, words, lines, points, allPoints: all, drills, clips, voices: index.voices, annotate, missing, intro: (own && readJson(path.join(dir, 'intro.json'), null)) || readJson(path.join(contentDir, 'intro.json'), null) };
 }

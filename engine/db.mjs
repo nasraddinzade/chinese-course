@@ -1,5 +1,6 @@
 // SQLite движка. О языке здесь ничего нет: ref — это id из содержимого пакета, kind — вид элемента.
 import Database from 'better-sqlite3';
+import { LANGS } from './i18n.mjs';
 
 const MIGRATIONS = [`
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -21,9 +22,11 @@ const MIGRATIONS = [`
 `];
 
 export const DEFAULTS = {
-  minutes: 45, reviewCap: 40, intro: false, theme: 'auto', speed: 1,
+  minutes: 45, reviewCap: 40, intro: false, lang: 'ru', theme: 'auto', speed: 1,
   show: { script: true, reading: true, translation: false, colors: true },
 };
+
+const ALLOWED = { lang: LANGS, theme: ['auto', 'light', 'dark'] };
 
 export function openDb(file) {
   const db = new Database(file);
@@ -38,7 +41,7 @@ export function getSettings(db) {
 }
 export function setSettings(db, patch) {
   const put = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
-  db.transaction(() => { for (const [k, v] of Object.entries(patch || {})) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k]) put.run(k, JSON.stringify(v)); })();
+  db.transaction(() => { for (const [k, v] of Object.entries(patch || {})) if (k in DEFAULTS && typeof v === typeof DEFAULTS[k] && (!ALLOWED[k] || ALLOWED[k].includes(v))) put.run(k, JSON.stringify(v)); })();
   return getSettings(db);
 }
 /** Местная дата «2026-12-21». Все правила серии и повторения считаются в местных днях. */

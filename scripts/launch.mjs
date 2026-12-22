@@ -18,7 +18,7 @@ const npm = (...a) => { if (spawnSync('npm', a, { cwd: ROOT, stdio: 'inherit', s
 
 function newest(p) { const st = fs.statSync(p); return st.isDirectory() ? Math.max(0, ...fs.readdirSync(p).map((f) => newest(path.join(p, f)))) : st.mtimeMs; }
 /** Собирать каждый раз незачем: только если интерфейс новее сборки. */
-function stale() { const out = path.join(ROOT, 'dist', 'index.html'); return !fs.existsSync(out) || ['web', 'packs', 'package.json', 'vite.config.js'].some((p) => newest(path.join(ROOT, p)) > fs.statSync(out).mtimeMs); }
+function stale() { const out = path.join(ROOT, 'dist', 'index.html'); return !fs.existsSync(out) || ['web', 'packs', 'engine/i18n', 'package.json', 'vite.config.js'].some((p) => newest(path.join(ROOT, p)) > fs.statSync(out).mtimeMs); }
 
 async function main() {
   let held = null;

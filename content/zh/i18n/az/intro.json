@@ -1,0 +1,313 @@
+{
+ "word": {
+  "w": "水",
+  "py": "shuǐ",
+  "ru": "su"
+ },
+ "tones": [
+  {
+   "t": 1,
+   "syl": "ma1",
+   "name": "Birinci ton",
+   "short": "hündür və düz",
+   "how": "Səs yuxarı notu götürüb onu saxlayır, aşağı düşmür. Həkim boğazınıza baxanda uzatdığınız «a-a-a» kimi, sadəcə bir az yuxarıdan.",
+   "word": {
+    "w": "妈",
+    "ru": "ana"
+   }
+  },
+  {
+   "t": 2,
+   "syl": "ma2",
+   "name": "İkinci ton",
+   "short": "yuxarı",
+   "how": "Səs qalxır, sanki təəccüblə soruşursunuz: «Hə-ə?», «Nə-ə?».",
+   "word": {
+    "w": "麻",
+    "ru": "çətənə, kətan"
+   }
+  },
+  {
+   "t": 3,
+   "syl": "ma3",
+   "name": "Üçüncü ton",
+   "short": "alçaq",
+   "how": "Səs aşağı düşür və orada qalır, az qala xırıldayır. Fikrə gedəndə dediyiniz alçaq «hı-ı-ım…» kimi. Lap sonda bir az qalxa bilər.",
+   "word": {
+    "w": "马",
+    "ru": "at"
+   }
+  },
+  {
+   "t": 4,
+   "syl": "ma4",
+   "name": "Dördüncü ton",
+   "short": "kəskin aşağı",
+   "how": "Səs yuxarıdan aşağı düşür, qısa və qətiyyətli. Əmr kimi: «Dayan!», «Yox!».",
+   "word": {
+    "w": "骂",
+    "ru": "söymək"
+   }
+  }
+ ],
+ "light": {
+  "how": "Bir də yüngül heca var: qısadır, öz melodiyası və hərfin üstündə işarəsi yoxdur. Çox vaxt sözün ikinci hecası olur.",
+  "words": [
+   {
+    "w": "爸爸",
+    "py": "bàba",
+    "ru": "ata"
+   },
+   {
+    "w": "谢谢",
+    "py": "xièxie",
+    "ru": "sağ olun"
+   }
+  ]
+ },
+ "pair": [
+  {
+   "w": "买",
+   "py": "mǎi",
+   "ru": "almaq"
+  },
+  {
+   "w": "卖",
+   "py": "mài",
+   "ru": "satmaq"
+  }
+ ],
+ "rounds": [
+  {
+   "title": "Düzdür, yoxsa düşür?",
+   "lead": "Ən fərqlilərdən başlayaq: birinci ton yuxarıda qalır, dördüncü düşür.",
+   "tones": [
+    1,
+    4
+   ],
+   "n": 4
+  },
+  {
+   "title": "Yuxarı, yoxsa alçaq?",
+   "lead": "İkinci qalxır, üçüncü aşağıda qalır. Ən çox bunları qarışdırırlar, ona görə tələsməyin: səsin sonda hara getdiyinə qulaq asın.",
+   "tones": [
+    2,
+    3
+   ],
+   "n": 4
+  },
+  {
+   "title": "İndi dördü birdən",
+   "lead": "Səhv etmək normaldır. Bu məşq hər məşğələdə olacaq, qulaq bir neçə həftəyə öyrəşir.",
+   "tones": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "n": 6
+  }
+ ],
+ "letters": [
+  {
+   "title": "Nəfəslə və nəfəssiz",
+   "note": "Bu cütlərdə əsas fərq nəfəsdədir. Əlinizi ağzınızın qabağına tutun: p, t, k deyəndə hava hiss olunmalıdır.",
+   "rows": [
+    {
+     "l": "b",
+     "like": "nəfəssiz, yumşaq «p»",
+     "ex": {
+      "syl": "bao4"
+     }
+    },
+    {
+     "l": "p",
+     "like": "güclü nəfəslə «p»",
+     "ex": {
+      "syl": "pao4"
+     }
+    },
+    {
+     "l": "d",
+     "like": "nəfəssiz «t»",
+     "ex": {
+      "w": "大",
+      "py": "dà",
+      "ru": "böyük"
+     }
+    },
+    {
+     "l": "t",
+     "like": "güclü nəfəslə «t»",
+     "ex": {
+      "w": "他",
+      "py": "tā",
+      "ru": "o (kişi)"
+     }
+    },
+    {
+     "l": "g",
+     "like": "nəfəssiz «k», «kosmos» sözündəki kimi",
+     "ex": {
+      "syl": "ge1"
+     }
+    },
+    {
+     "l": "k",
+     "like": "həmin «k», amma güclü nəfəslə",
+     "ex": {
+      "syl": "ke1"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Yumşaq səslər: gülümsəyin",
+   "note": "Dilin ucu aşağı dişlərin yanındadır, dodaqlar gərilib. Diqqət: q və x burada bizdəki kimi oxunmur.",
+   "rows": [
+    {
+     "l": "j",
+     "like": "çox yumşaq «c», nəfəssiz",
+     "ex": {
+      "syl": "ji4"
+     }
+    },
+    {
+     "l": "q",
+     "like": "yumşaq «ç», nəfəslə",
+     "ex": {
+      "syl": "qi4"
+     }
+    },
+    {
+     "l": "x",
+     "like": "«s» ilə «ş» arasında, yumşaq",
+     "ex": {
+      "syl": "xi4"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Sərt səslər: dil geriyə",
+   "note": "Dilin ucu damağa doğru qatlanır. Bunlardan sonra gələn i hərfi təxminən «ı» kimi oxunur.",
+   "rows": [
+    {
+     "l": "zh",
+     "like": "dili geri qatlayıb deyilən «c», nəfəssiz",
+     "ex": {
+      "syl": "zhi4"
+     }
+    },
+    {
+     "l": "ch",
+     "like": "dili geri qatlayıb deyilən «ç», nəfəslə",
+     "ex": {
+      "w": "吃",
+      "py": "chī",
+      "ru": "yemək"
+     }
+    },
+    {
+     "l": "sh",
+     "like": "dili geri qatlayıb deyilən «ş»",
+     "ex": {
+      "w": "是",
+      "py": "shì",
+      "ru": "olmaq, -dır"
+     }
+    },
+    {
+     "l": "r",
+     "like": "«j» ilə ingilis r səsi arasında",
+     "ex": {
+      "w": "人",
+      "py": "rén",
+      "ru": "insan"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Fısıltılı səslər",
+   "note": "Diqqət: c burada bizim «c» deyil. Bunlardan sonra da i təxminən «ı» kimi oxunur.",
+   "rows": [
+    {
+     "l": "z",
+     "like": "«dz», nəfəssiz",
+     "ex": {
+      "w": "在",
+      "py": "zài",
+      "ru": "harada isə olmaq"
+     }
+    },
+    {
+     "l": "c",
+     "like": "«ts», nəfəslə",
+     "ex": {
+      "w": "菜",
+      "py": "cài",
+      "ru": "yemək, tərəvəz"
+     }
+    },
+    {
+     "l": "s",
+     "like": "«s»",
+     "ex": {
+      "w": "四",
+      "py": "sì",
+      "ru": "dörd"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Saitlər və sonluqlar",
+   "note": "j, q, x, y hərflərindən sonra ü-nün nöqtələri yazılmır: qu, yu yenə «ü» ilə oxunur.",
+   "rows": [
+    {
+     "l": "ü",
+     "like": "bizim «ü» kimi",
+     "ex": {
+      "w": "女",
+      "py": "nǚ",
+      "ru": "qadın"
+     }
+    },
+    {
+     "l": "e",
+     "like": "«ı»ya yaxın, bir az açıq səs",
+     "ex": {
+      "w": "喝",
+      "py": "hē",
+      "ru": "içmək"
+     }
+    },
+    {
+     "l": "ian",
+     "like": "«yen», «yan» yox",
+     "ex": {
+      "w": "钱",
+      "py": "qián",
+      "ru": "pul"
+     }
+    },
+    {
+     "l": "ng",
+     "like": "səs buruna gedir, ayrıca «g» deyilmir",
+     "ex": {
+      "w": "糖",
+      "py": "táng",
+      "ru": "şəkər"
+     }
+    }
+   ]
+  }
+ ],
+ "sample": {
+  "text": "你好！",
+  "py": "nǐ hǎo",
+  "w": "你好",
+  "ru": "Salam!"
+ }
+}

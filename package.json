@@ -9,6 +9,7 @@
     "build": "vite build",
     "server": "node engine/server.mjs",
     "lessons": "node packs/zh/build/lessons.mjs",
+    "translate": "node packs/zh/build/translate.mjs",
     "voice": "node packs/zh/build/voice.mjs",
     "probes": "node probes/server.mjs",
     "test": "node --test"

@@ -5,14 +5,14 @@ import path from 'node:path';
 const TABLES = ['items', 'answers', 'day_progress', 'sessions', 'events'], KEEP = 10;
 export const samePhrase = (a, b) => { const n = (s) => String(s ?? '').trim().toLowerCase().replace(/ё/g, 'е').replace(/,/g, '.').replace(/\s+/g, ' '); return !!n(a) && n(a) === n(b); };
 
-export function resetStore({ db, pack, content, dir }) {
+export function resetStore({ db, pack, content, dir, tr = () => (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k]) : s) }) {
   const maps = () => ({ word: content().words, line: content().lines, point: content().points });
   /** Что входит в выбранное. Неизвестное — null. */
   function target(scope, id) {
-    const c = content();
-    if (scope === 'course') return { scope, id: null, phrase: 'весь курс', title: 'Весь курс', days: null };
-    if (scope === 'lesson') { const l = c.course.find((x) => String(x.n) === String(id) && x.ready); return l && { scope, id: String(l.n), phrase: `урок ${l.n}`, title: `Урок ${l.n}. ${l.title}`, days: new Set(l.days.map((d) => d.id)) }; }
-    if (scope === 'day') { const d = c.days.get(String(id)); return d ? { scope, id: d.id, phrase: `день ${d.id}`, title: `День ${d.id}. ${d.title}`, days: new Set([d.id]) } : null; }
+    const c = content(), t = tr();
+    if (scope === 'course') return { scope, id: null, phrase: t('весь курс'), title: t('Весь курс'), days: null };
+    if (scope === 'lesson') { const l = c.course.find((x) => String(x.n) === String(id) && x.ready); return l && { scope, id: String(l.n), phrase: t('урок {n}', { n: l.n }), title: `${t('Урок {n}', { n: l.n })}. ${l.title}`, days: new Set(l.days.map((d) => d.id)) }; }
+    if (scope === 'day') { const d = c.days.get(String(id)); return d ? { scope, id: d.id, phrase: t('день {n}', { n: d.id }), title: `${t('День {n}', { n: d.id })}. ${d.title}`, days: new Set([d.id]) } : null; }
     return null;
   }
   const itemsOf = (t) => { const m = maps(); return db.prepare('SELECT * FROM items WHERE pack = ?').all(pack.id).filter((i) => !t.days || t.days.has(m[i.kind]?.get(i.ref)?.day)); };
@@ -33,8 +33,8 @@ export function resetStore({ db, pack, content, dir }) {
   return {
     preview,
     run(scope, id, phrase) {
-      const t = target(scope, id); if (!t) return { error: 'Такого дня или урока нет', code: 404 };
-      if (!samePhrase(phrase, t.phrase)) return { error: `Чтобы обнулить, впишите точно: ${t.phrase}`, code: 400 };
+      const t = target(scope, id); if (!t) return { error: tr()('Такого дня или урока нет'), code: 404 };
+      if (!samePhrase(phrase, t.phrase)) return { error: tr()('Чтобы обнулить, впишите точно: {p}', { p: t.phrase }), code: 400 };
       const saved = backup();
       db.transaction(() => {
         if (!t.days) { for (const x of ['items', 'answers', 'day_progress', 'sessions']) db.prepare(`DELETE FROM ${x} WHERE pack = ?`).run(pack.id); db.prepare('DELETE FROM events').run(); return; }
@@ -48,10 +48,10 @@ export function resetStore({ db, pack, content, dir }) {
     },
     /** Вернуть базу к состоянию перед обнулением. Только если после него ничего нового не записано. */
     undo(name) {
-      const file = path.join(dir, String(name)); if (!/^reset-\d+\.sqlite$/.test(String(name)) || !fs.existsSync(file)) return { error: 'Копия не найдена', code: 404 };
+      const file = path.join(dir, String(name)); if (!/^reset-\d+\.sqlite$/.test(String(name)) || !fs.existsSync(file)) return { error: tr()('Копия не найдена'), code: 404 };
       const since = new Date(Number(name.match(/\d+/)[0])).toISOString();
       const fresh = ['sessions', 'events', 'answers'].some((t) => db.prepare(`SELECT 1 FROM ${t} WHERE ${t === 'sessions' ? 'started' : 'at'} > ? LIMIT 1`).get(since));
-      if (fresh) return { error: 'После обнуления вы уже занимались. Возврат стёр бы новое, поэтому он закрыт. Копия лежит в папке данных.', code: 409 };
+      if (fresh) return { error: tr()('После обнуления вы уже занимались. Возврат стёр бы новое, поэтому он закрыт. Копия лежит в папке данных.'), code: 409 };
       db.prepare('ATTACH ? AS old').run(file);
       try { db.transaction(() => { for (const t of TABLES) { db.prepare(`DELETE FROM main.${t}`).run(); db.prepare(`INSERT INTO main.${t} SELECT * FROM old.${t}`).run(); } })(); } finally { db.exec('DETACH old'); }
       return { ok: true };

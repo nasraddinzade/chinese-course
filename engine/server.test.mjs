@@ -121,3 +121,13 @@ test('середину урока введение не прерывает', asy
   const a = await open(t), s = await a.call('POST', '/session'); await a.call('POST', `/session/${s.id}`, { step: s.steps[0].id, done: true, at: 1 }); await a.close();
   const b = await open(t, { dbPath: a.db, pack: { ...toyPack(), intro: () => ({}) } }); assert.ok(!(await b.call('POST', '/session')).steps.some((x) => x.kind === 'intro')); await b.close();
 });
+
+test('язык: содержимое и сообщения переключаются, прогресс общий, чужой язык не проходит', async (t) => {
+  const pack = { ...toyPack(), load: ({ lang }) => { const c = toyPack().load(); for (const d of c.days.values()) d.title = `${lang}:${d.id}`; return c; } }, { call } = await open(t, { pack });
+  await run(call, await call('POST', '/session')); const was = await call('GET', '/progress');
+  assert.equal((await call('GET', '/day/1.1')).title, 'ru:1.1'); assert.match((await call('GET', '/day/9.9')).error, /не готов/); assert.equal((await call('GET', '/reset?scope=lesson&id=1')).phrase, 'урок 1');
+  assert.equal((await call('PUT', '/settings', { lang: 'az' })).lang, 'az'); assert.equal((await call('GET', '/day/1.1')).title, 'az:1.1'); assert.match((await call('GET', '/day/9.9')).error, /hazır deyil/); assert.deepEqual(await call('GET', '/progress'), was);
+  assert.equal((await call('GET', '/reset?scope=lesson&id=1')).phrase, 'dərs 1'); assert.equal((await call('POST', '/reset', { scope: 'lesson', id: '1', phrase: 'урок 1' })).code, 400);
+  await call('PUT', '/settings', { lang: 'en' }); assert.equal((await call('POST', '/reset', { scope: 'lesson', id: '1', phrase: 'Lesson 1' })).ok, true);
+  for (const lang of ['de', '', 5, '__proto__']) assert.equal((await call('PUT', '/settings', { lang })).lang, 'en');
+});

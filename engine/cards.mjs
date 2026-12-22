@@ -10,12 +10,12 @@ export function enrich(e, content) {
 }
 
 /** Вопросы по конструкции: своё упражнение, «как правильно» из частых ошибок и смысл примеров. */
-export function pointQuestions(g, others, rnd = Math.random) {
+export function pointQuestions(g, others, rnd = Math.random, t = (s, v) => (v ? s.replace('{s}', v.s) : s)) {
   const out = []; if (g.exercise) out.push(g.exercise);
-  for (const m of g.mistakes || []) out.push({ type: 'choice', prompt: 'Как правильно?', options: shuffle([m.right, m.wrong], rnd), answer: m.right, why: m.why });
+  for (const m of g.mistakes || []) out.push({ type: 'choice', prompt: t('Как правильно?'), options: shuffle([m.right, m.wrong], rnd), answer: m.right, why: m.why });
   for (const e of g.examples || []) {
     const wrong = shuffle([...new Set([...(g.examples || []), ...others.flatMap((o) => o.examples || [])].map((x) => x.text))].filter((t) => t !== e.text), rnd).slice(0, 2);
-    if (wrong.length === 2) out.push({ type: 'choice', prompt: `Как сказать: «${e.ru}»`, options: shuffle([e.text, ...wrong], rnd), answer: e.text, why: g.pattern });
+    if (wrong.length === 2) out.push({ type: 'choice', prompt: t('Как сказать: «{s}»', { s: e.ru }), options: shuffle([e.text, ...wrong], rnd), answer: e.text, why: g.pattern });
   }
   return out;
 }
@@ -28,7 +28,7 @@ export function buildCard(item, content, pack, rnd = Math.random) {
   if (item.kind === 'line') { const l = content.lines.get(item.ref); return l ? { ...base, mode: l.audio && item.box % 2 === 0 ? 'hear' : 'say', line: l } : null; }
   if (item.kind === 'point') {
     const g = content.points.get(item.ref); if (!g) return null;
-    const q = pointQuestions(g, [...content.points.values()].filter((x) => x.id !== g.id && x.lesson <= g.lesson).slice(-6), rnd);
+    const q = pointQuestions(g, [...content.points.values()].filter((x) => x.id !== g.id && x.lesson <= g.lesson).slice(-6), rnd, content.t);
     return q.length ? { ...base, mode: 'question', point: { id: g.id, title: g.title, pattern: g.pattern, explain: g.explain }, question: enrich(q[(item.right_n + item.wrong_n) % q.length], content) } : null;
   }
   if (item.kind === 'drill') { const d = content.drills.get(item.ref); return d ? { ...base, mode: 'drill', drill: pack.drillCard(content, d, rnd) } : null; }

@@ -1,4 +1,5 @@
 // Воспроизведение и запись. Замедление растягивает готовый звук и сохраняет высоту: тоны остаются тонами.
+import { tr } from './i18n.jsx';
 const el = new Audio(); el.preservesPitch = true;
 let token = 0, stopCb = null;
 export const audioUrl = (key) => `/audio/${key}.mp3`;
@@ -31,12 +32,12 @@ export async function record({ onLevel, refKey }) {
   try {
     if (FAKE === 'deny') throw Object.assign(new Error('deny'), { name: 'NotAllowedError' });
     if (FAKE) { src = ctx.createBufferSource(); src.buffer = FAKE === 'silence' ? ctx.createBuffer(1, 32000, 16000) : await ctx.decodeAudioData(await (await fetch(audioUrl(FAKE === 'ref' ? refKey : FAKE))).arrayBuffer()); ended = new Promise((r) => { src.onended = r; }); } else {
-      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('нет'), { name: 'NotFoundError' });
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no'), { name: 'NotFoundError' });
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); src = ctx.createMediaStreamSource(stream);
     }
   } catch (e) {
     ctx.close();
-    throw new MicError({ NotAllowedError: 'Браузер не дал доступ к микрофону. Нажмите на значок слева от адреса страницы, разрешите микрофон и попробуйте снова.', NotFoundError: 'Микрофон не найден. Подключите его и попробуйте снова.', NotReadableError: 'Микрофон занят другой программой. Закройте её и попробуйте снова.' }[e.name] || `Микрофон недоступен: ${e.message}`);
+    throw new MicError({ NotAllowedError: tr('Браузер не дал доступ к микрофону. Нажмите на значок слева от адреса страницы, разрешите микрофон и попробуйте снова.'), NotFoundError: tr('Микрофон не найден. Подключите его и попробуйте снова.'), NotReadableError: tr('Микрофон занят другой программой. Закройте её и попробуйте снова.') }[e.name] || tr('Микрофон недоступен: {why}', { why: e.message }));
   }
   const chunks = [], proc = ctx.createScriptProcessor(1024, 1, 1);
   proc.onaudioprocess = (e) => { const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d); onLevel?.(Math.sqrt(d.reduce((a, b) => a + b * b, 0) / d.length)); };

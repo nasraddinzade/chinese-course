@@ -1,3 +1,4 @@
+import { tr } from '../i18n.jsx';
 import { useEffect, useState } from 'react';
 import { Bar, Kbd, Phrase, Toggles, useApp, useKeys } from '../ui.jsx';
 import { Recorder } from '../Recorder.jsx';
@@ -13,14 +14,14 @@ export default function Shadow({ day, state, save, done }) {
   const next = () => { if (recording) return; const good = s.good + (ok ? 1 : 0); if (s.pos + 1 >= list.length) return done({ ...s, good, total: list.length }); upd({ pos: s.pos + 1, good }); scrollTo(0, 0); };
   const again = () => !recording && l && play(l.audio, { rate: settings.speed });
   useKeys({ Space: again, Enter: () => (l ? next() : done()), ArrowRight: next, KeyB: () => upd({ blind: !s.blind }) });
-  if (!l) return <section><h2>Повторяем вслух</h2><p>Озвученных фраз в этом дне нет.</p><button className="main" onClick={() => done()}>Дальше</button></section>;
+  if (!l) return <section><h2>{tr('Повторяем вслух')}</h2><p>{tr('Озвученных фраз в этом дне нет.')}</p><button className="main" onClick={() => done()}>{tr('Дальше')}</button></section>;
   const result = (r) => { if (r.mic) return setNoMic(true); if (r.error) return; setNoMic(false); setTries((n) => n + 1); if (r.accept) setOk(true); };
-  return <section><h2>Повторяем вслух</h2><Bar value={(s.pos + 1) / list.length} label="Фразы" />
-    <div className="row between"><div className="seg" role="group" aria-label="Режим"><button aria-pressed={!s.blind} onClick={() => upd({ blind: false })}>С текстом</button><button aria-pressed={s.blind} onClick={() => upd({ blind: true })}>Сначала на слух<Kbd>B</Kbd></button></div><Toggles only={['reading', 'colors']} /></div>
-    <div className="shadowline"><p className="soft">{s.pos + 1} из {list.length}. {l.who}</p>{hide ? <><p className="hiddenline">Послушайте и повторите не глядя</p><button onClick={() => setPeek(true)}>Подсмотреть текст</button></> : <><Phrase x={l} size="l" show={{ script: true }} /><p className="soft">{l.ru}</p></>}</div>
-    <div className="row"><button onClick={again} disabled={recording}>Послушать<Kbd>пробел</Kbd></button></div>
+  return <section><h2>{tr('Повторяем вслух')}</h2><Bar value={(s.pos + 1) / list.length} label={tr('Фразы')} />
+    <div className="row between"><div className="seg" role="group" aria-label={tr('Режим')}><button aria-pressed={!s.blind} onClick={() => upd({ blind: false })}>{tr('С текстом')}</button><button aria-pressed={s.blind} onClick={() => upd({ blind: true })}>{tr('Сначала на слух')}<Kbd>B</Kbd></button></div><Toggles only={['reading', 'colors']} /></div>
+    <div className="shadowline"><p className="soft">{tr('{n} из {all}', { n: s.pos + 1, all: list.length })}. {l.who}</p>{hide ? <><p className="hiddenline">{tr('Послушайте и повторите не глядя')}</p><button onClick={() => setPeek(true)}>{tr('Подсмотреть текст')}</button></> : <><Phrase x={l} size="l" show={{ script: true }} /><p className="soft">{l.ru}</p></>}</div>
+    <div className="row"><button onClick={again} disabled={recording}>{tr('Послушать')}<Kbd>{tr('пробел')}</Kbd></button></div>
     <Recorder audio={l.audio} rate={settings.speed} onResult={result} onState={(x) => setRecording(x !== 'idle')} />
-    {noMic && <p>Можно продолжать и без записи: повторяйте вслух за диктором и сравнивайте на слух.</p>}
-    {tries >= TRIES && !ok && <p>Трёх попыток хватит. Эта фраза ещё вернётся в повторении, идём дальше.</p>}
-    <button className={ok || noMic || tries >= TRIES ? 'main next' : 'next'} disabled={recording} onClick={next}>{ok || noMic || tries ? 'Дальше' : 'Пропустить'}<Kbd>Enter</Kbd></button></section>;
+    {noMic && <p>{tr('Можно продолжать и без записи: повторяйте вслух за диктором и сравнивайте на слух.')}</p>}
+    {tries >= TRIES && !ok && <p>{tr('Трёх попыток хватит. Эта фраза ещё вернётся в повторении, идём дальше.')}</p>}
+    <button className={ok || noMic || tries >= TRIES ? 'main next' : 'next'} disabled={recording} onClick={next}>{ok || noMic || tries ? tr('Дальше') : tr('Пропустить')}<Kbd>Enter</Kbd></button></section>;
 }

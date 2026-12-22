@@ -1,0 +1,313 @@
+{
+ "word": {
+  "w": "水",
+  "py": "shuǐ",
+  "ru": "water"
+ },
+ "tones": [
+  {
+   "t": 1,
+   "syl": "ma1",
+   "name": "First tone",
+   "short": "high and level",
+   "how": "Your voice takes a high note and holds it without dropping. Like the long “aah” at the doctor's, only higher.",
+   "word": {
+    "w": "妈",
+    "ru": "mum"
+   }
+  },
+  {
+   "t": 2,
+   "syl": "ma2",
+   "name": "Second tone",
+   "short": "up",
+   "how": "Your voice rises, as if you were asking “Huh?” or “What?”.",
+   "word": {
+    "w": "麻",
+    "ru": "hemp"
+   }
+  },
+  {
+   "t": 3,
+   "syl": "ma3",
+   "name": "Third tone",
+   "short": "low",
+   "how": "Your voice goes down and stays there, almost creaking. Like a low, thoughtful “uhh…”. It may rise a little at the very end.",
+   "word": {
+    "w": "马",
+    "ru": "horse"
+   }
+  },
+  {
+   "t": 4,
+   "syl": "ma4",
+   "name": "Fourth tone",
+   "short": "sharp fall",
+   "how": "Your voice drops from high to low, short and firm. Like an order: “Stop!”, “No!”.",
+   "word": {
+    "w": "骂",
+    "ru": "to scold"
+   }
+  }
+ ],
+ "light": {
+  "how": "There's also a light syllable: short, with no melody of its own and no mark above the letter. It's usually the second one in a word.",
+  "words": [
+   {
+    "w": "爸爸",
+    "py": "bàba",
+    "ru": "dad"
+   },
+   {
+    "w": "谢谢",
+    "py": "xièxie",
+    "ru": "thank you"
+   }
+  ]
+ },
+ "pair": [
+  {
+   "w": "买",
+   "py": "mǎi",
+   "ru": "to buy"
+  },
+  {
+   "w": "卖",
+   "py": "mài",
+   "ru": "to sell"
+  }
+ ],
+ "rounds": [
+  {
+   "title": "Level or falling?",
+   "lead": "Let's start with the two most different ones: the first tone stays high, the fourth falls.",
+   "tones": [
+    1,
+    4
+   ],
+   "n": 4
+  },
+  {
+   "title": "Rising or low?",
+   "lead": "The second goes up, the third stays down. People mix these up most, so take your time and listen to where the voice goes at the end.",
+   "tones": [
+    2,
+    3
+   ],
+   "n": 4
+  },
+  {
+   "title": "Now all four",
+   "lead": "Mistakes are normal. This drill comes back in every session, and your ear gets used to it in a few weeks.",
+   "tones": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "n": 6
+  }
+ ],
+ "letters": [
+  {
+   "title": "With and without a puff of air",
+   "note": "What matters in these pairs is the puff of air. Hold your palm in front of your mouth: you should feel it on p, t and k.",
+   "rows": [
+    {
+     "l": "b",
+     "like": "like the p in “spy”, no puff",
+     "ex": {
+      "syl": "bao4"
+     }
+    },
+    {
+     "l": "p",
+     "like": "like the p in “pie”, with a puff",
+     "ex": {
+      "syl": "pao4"
+     }
+    },
+    {
+     "l": "d",
+     "like": "like the t in “sty”, no puff",
+     "ex": {
+      "w": "大",
+      "py": "dà",
+      "ru": "big"
+     }
+    },
+    {
+     "l": "t",
+     "like": "like the t in “tie”, with a puff",
+     "ex": {
+      "w": "他",
+      "py": "tā",
+      "ru": "he"
+     }
+    },
+    {
+     "l": "g",
+     "like": "like the k in “sky”, no puff",
+     "ex": {
+      "syl": "ge1"
+     }
+    },
+    {
+     "l": "k",
+     "like": "like the k in “kite”, with a puff",
+     "ex": {
+      "syl": "ke1"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Soft ones: smile",
+   "note": "Keep the tip of your tongue behind your lower teeth and spread your lips.",
+   "rows": [
+    {
+     "l": "j",
+     "like": "like the j in “jeep”, softer, no puff",
+     "ex": {
+      "syl": "ji4"
+     }
+    },
+    {
+     "l": "q",
+     "like": "like the ch in “cheap”, softer, with a puff",
+     "ex": {
+      "syl": "qi4"
+     }
+    },
+    {
+     "l": "x",
+     "like": "between “s” and the sh in “sheep”",
+     "ex": {
+      "syl": "xi4"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Hard ones: tongue back",
+   "note": "Curl the tip of your tongue back. After these letters i isn't “ee” but a short buzzing sound.",
+   "rows": [
+    {
+     "l": "zh",
+     "like": "like the j in “jerk”, tongue curled back, no puff",
+     "ex": {
+      "syl": "zhi4"
+     }
+    },
+    {
+     "l": "ch",
+     "like": "like the ch in “church”, tongue curled back, with a puff",
+     "ex": {
+      "w": "吃",
+      "py": "chī",
+      "ru": "to eat"
+     }
+    },
+    {
+     "l": "sh",
+     "like": "like the sh in “shirt”, tongue curled back",
+     "ex": {
+      "w": "是",
+      "py": "shì",
+      "ru": "to be"
+     }
+    },
+    {
+     "l": "r",
+     "like": "like an English r with a slight buzz",
+     "ex": {
+      "w": "人",
+      "py": "rén",
+      "ru": "person"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Hissing ones",
+   "note": "Careful: c is never a k here. After these letters i isn't “ee” either, just a short buzz.",
+   "rows": [
+    {
+     "l": "z",
+     "like": "like the ds in “kids”, no puff",
+     "ex": {
+      "w": "在",
+      "py": "zài",
+      "ru": "to be at"
+     }
+    },
+    {
+     "l": "c",
+     "like": "like the ts in “cats”, with a puff",
+     "ex": {
+      "w": "菜",
+      "py": "cài",
+      "ru": "dish, vegetables"
+     }
+    },
+    {
+     "l": "s",
+     "like": "like the s in “sun”",
+     "ex": {
+      "w": "四",
+      "py": "sì",
+      "ru": "four"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Vowels and endings",
+   "note": "After j, q, x and y the dots on ü aren't written: qu and yu still have the ü sound.",
+   "rows": [
+    {
+     "l": "ü",
+     "like": "say “ee” and round your lips",
+     "ex": {
+      "w": "女",
+      "py": "nǚ",
+      "ru": "female"
+     }
+    },
+    {
+     "l": "e",
+     "like": "like “uh”, further back in the mouth",
+     "ex": {
+      "w": "喝",
+      "py": "hē",
+      "ru": "to drink"
+     }
+    },
+    {
+     "l": "ian",
+     "like": "like “yen”, not “yan”",
+     "ex": {
+      "w": "钱",
+      "py": "qián",
+      "ru": "money"
+     }
+    },
+    {
+     "l": "ng",
+     "like": "as in “sing”, with no separate g",
+     "ex": {
+      "w": "糖",
+      "py": "táng",
+      "ru": "sugar"
+     }
+    }
+   ]
+  }
+ ],
+ "sample": {
+  "text": "你好！",
+  "py": "nǐ hǎo",
+  "w": "你好",
+  "ru": "Hello!"
+ }
+}

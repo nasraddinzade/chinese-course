@@ -2,15 +2,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadContent, audioKey, WORD_VOICE, SYLLABLE_VOICE } from './content.mjs';
+import { makeT } from '../../engine/i18n.mjs';
 import { phraseSyllables, typedSyllables, mark } from './pinyin.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), CONTENT = path.resolve(HERE, '../../content/zh');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), CONTENT = path.resolve(HERE, '../../content/zh'), tOf = (lang) => makeT(lang, new URL('./i18n/', import.meta.url));
 const pick = (a, rnd) => a[Math.floor(rnd() * a.length)];
 const shuffle = (a, rnd) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
 export default {
   id: 'zh', title: 'Китайский', speech: 'zh-CN',
-  load: (dirs) => loadContent({ contentDir: CONTENT, ...dirs }),
+  t: tOf,
+  /** lang — язык объяснений: ru, az, en. */
+  load: ({ lang = 'ru', ...dirs }) => ({ ...loadContent({ contentDir: CONTENT, lang, t: tOf(lang), ...dirs }), tp: tOf(lang) }),
   /** Процесс разбора голоса: JSON-строка на вход, JSON-строка на выход. */
   analyzer: ({ dataDir }) => ({ command: path.join(dataDir, 'venvs', 'main', 'Scripts', 'python.exe'), args: [path.join(HERE, 'py', 'worker.py')] }),
   /** Что процессу разбора нужно знать об образце. */
@@ -56,13 +59,13 @@ export default {
     return src;
   },
   drillCard(content, d, rnd = Math.random) {
-    const NAMES = { 1: '1 ровный', 2: '2 вверх', 3: '3 низкий', 4: '4 вниз', 5: 'лёгкий' }, card = { ref: d.id, set: d.set, audio: d.audio, py: d.py, w: d.w || null, ru: d.ru || null };
-    if (d.set === 'single') return { ...card, why: content.intro?.tones.find((x) => x.t === d.tones[0])?.how, prompt: 'Какой это тон?', options: [1, 2, 3, 4].map((t) => { const o = content.drills.get(`t-${d.base}${t}`); return { value: String(t), tones: [t], label: o?.py || mark(d.base + t), note: NAMES[t], audio: o?.audio }; }), answer: String(d.tones[0]) };
+    const t_ = content.tp || ((s) => s), NAMES = { 1: t_('1 ровный'), 2: t_('2 вверх'), 3: t_('3 низкий'), 4: t_('4 вниз'), 5: t_('лёгкий') }, card = { ref: d.id, set: d.set, audio: d.audio, py: d.py, w: d.w || null, ru: d.ru || null };
+    if (d.set === 'single') return { ...card, why: content.intro?.tones.find((x) => x.t === d.tones[0])?.how, prompt: t_('Какой это тон?'), options: [1, 2, 3, 4].map((t) => { const o = content.drills.get(`t-${d.base}${t}`); return { value: String(t), tones: [t], label: o?.py || mark(d.base + t), note: NAMES[t], audio: o?.audio }; }), answer: String(d.tones[0]) };
     if (d.set === 'pair') {
       const own = d.tones.join('-'), near = [1, 2, 3, 4].flatMap((a) => [1, 2, 3, 4, 5].map((b) => [a, b])).filter(([a, b]) => !(a === 3 && b === 3) && (a === d.tones[0]) !== (b === d.tones[1])), wrong = shuffle(near, rnd).slice(0, 3);
-      return { ...card, prompt: 'Какие здесь тоны?', options: shuffle([d.tones, ...wrong], rnd).map((t) => ({ value: t.join('-'), tones: t, label: d.syl.map((s, i) => mark(s.slice(0, -1) + t[i])).join(' ') })), answer: own };
+      return { ...card, prompt: t_('Какие здесь тоны?'), options: shuffle([d.tones, ...wrong], rnd).map((t) => ({ value: t.join('-'), tones: t, label: d.syl.map((s, i) => mark(s.slice(0, -1) + t[i])).join(' ') })), answer: own };
     }
-    return { ...card, prompt: 'Какое слово вы услышали?', options: shuffle([d, ...d.others.slice(0, 3)], rnd).map((o) => ({ value: o.w, label: o.w, sub: o.py, note: o.ru, audio: o.audio })), answer: d.w };
+    return { ...card, prompt: t_('Какое слово вы услышали?'), options: shuffle([d, ...d.others.slice(0, 3)], rnd).map((o) => ({ value: o.w, label: o.w, sub: o.py, note: o.ru, audio: o.audio })), answer: d.w };
   },
   pick,
 };

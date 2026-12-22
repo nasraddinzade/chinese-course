@@ -17,7 +17,7 @@
 .zh .punct { display: inline-block; vertical-align: bottom; line-height: 1.25; }
 .zh.colors .t1 { color: var(--t1); } .zh.colors .t2 { color: var(--t2); } .zh.colors .t3 { color: var(--t3); } .zh.colors .t4 { color: var(--t4); } .zh.colors .t5 { color: var(--t5); }
 .zh .shift .py { border-bottom: 1px dotted currentColor; }
-.zh .lit { box-shadow: inset 0 -.14em 0 var(--mark); border-radius: 0; }
+.zh .lit { background: linear-gradient(var(--mark), var(--mark)) bottom / 100% .14em no-repeat; border-radius: 0; }
 .zh .veilch { color: var(--line-strong); font-size: .55em; letter-spacing: .1em; line-height: 2.2; }
 .zh .gap { display: inline-block; min-width: 2em; border-bottom: 2px solid var(--accent); text-align: center; } .zh .gap.filled { color: var(--accent); }
 .contours { display: inline-flex; gap: 2px; } .contours svg { width: 1.5em; height: 1.25em; } .contours path { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
