@@ -17,7 +17,9 @@
 
 > Clone https://github.com/nasraddinzade/chinese-course, set it up on my computer and make everything work: install it, download the models, generate the audio and launch it.
 
-Claude прочитает [CLAUDE.md](CLAUDE.md) и сделает остальное. Первый урок готов через несколько минут после установки, все десять озвучиваются 30–60 минут, заниматься можно сразу.
+Claude прочитает [CLAUDE.md](CLAUDE.md) и сделает остальное: скачает инструменты и модели (около 15 минут при 2 МБ/с), потом озвучит уроки (30–60 минут). Заниматься можно уже через пару минут после начала озвучки.
+
+В репозитории только код и тексты уроков. Всё остальное скачивается и создаётся на вашем компьютере, в папке `chinese-course-data` рядом с репозиторием.
 
 **Без Claude** то же самое делают две команды:
 

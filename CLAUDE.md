@@ -9,14 +9,14 @@ Talk to the user in their own language. Code comments and commit messages in thi
 If the user just cloned this repo and asks to install, run or set it up, do all of this yourself:
 
 1. **Check** `node --version` is 22 or newer. If Node is missing or old, tell the user to install the LTS from https://nodejs.org and wait. Python is NOT needed: the installer brings its own.
-2. **Tell the user before you start:** about 1.2 GB of downloads (Python packages and speech models), about 3 GB on disk, everything goes to a `chinese-course-data` folder next to the repo. To put it elsewhere, set the `CHINESE_COURSE_DATA` environment variable permanently (`setx` on Windows) and use a new terminal: the app must see it too, not only the installer.
+2. **Tell the user before you start:** about 1.2 GB of downloads (Python packages and speech models), about 3 GB on disk, about 15 minutes at 2 MB/s before voicing starts. The repo itself holds only code and lesson texts; all tools, models and audio go to a `chinese-course-data` folder next to it. To put it elsewhere, set the `CHINESE_COURSE_DATA` environment variable permanently (`setx` on Windows) and use a new terminal: the app must see it too, not only the installer.
 3. **Run the installer in the background** (it takes longer than one foreground command allows):
    ```
    node scripts/setup.mjs --lang az
    ```
    `--lang` is the language of explanations: `ru`, `az` or `en`. Pick the language the user writes in; if it is none of these, use `en`.
    It installs packages, downloads the models with checksum verification, makes the voice say a phrase and checks that the recogniser hears it, builds the UI, puts a shortcut on the desktop (Windows) and then voices all lessons.
-4. **Voicing is the slow part:** 30–60 minutes for ten lessons, on the CPU. Lessons go first, in order, so lesson 1 is ready within a few minutes. As soon as the step "Озвучка уроков" starts, launch the app (next step) and tell the user they can begin; new audio appears without a restart, just refresh the page.
+4. **Voicing is the slow part:** 30–60 minutes for ten lessons, on the CPU. Lessons go first, in order: the first dialogue has sound about 2 minutes in, the whole of lesson 1 in about 5. As soon as the step "Озвучка уроков" starts, launch the app (next step) and tell the user they can begin; new audio appears without a restart, just refresh the page.
 5. **Launch:** desktop shortcut, or `scripts\start.cmd` (Windows), or `node scripts/launch.mjs`. It opens http://127.0.0.1:5185. Run it so that it outlives your turn, or ask the user to click the shortcut.
 6. **Verify, don't assume:** `node scripts/setup.mjs --check` shows what is ready and how many sounds exist (about 1680 when complete). `curl http://127.0.0.1:5185/api/state` must answer. Then report to the user what works.
 

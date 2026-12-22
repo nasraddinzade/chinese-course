@@ -46,7 +46,7 @@ let n = 0; const t0 = Date.now(), failed = [];
 if (work.length) await Promise.all(Array.from({ length: Math.min(PROCS, work.length) }, () => new Promise((resolve, reject) => {
   const p = spawn(pythonIn(), ['packs/zh/py/voice.py'], { windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } }); let buf = '', err = '';
   const next = () => { const j = work.shift(); if (j) p.stdin.write(JSON.stringify(j) + '\n'); else p.stdin.end(); };
-  p.stdout.setEncoding('utf8'); p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.ready) { next(); continue; } if (m.error) failed.push(m); else index.clips[m.key] = m.clip; if (++n % 50 === 0) { save(); console.log(`${n}, ${Math.round((Date.now() - t0) / 1000)} с`); } next(); } });
+  p.stdout.setEncoding('utf8'); p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.ready) { next(); continue; } if (m.error) failed.push(m); else index.clips[m.key] = m.clip; if (++n % 10 === 0) save(); if (n % 50 === 0) { console.log(`${n}, ${Math.round((Date.now() - t0) / 1000)} с`); } next(); } });
   p.stderr.on('data', (d) => { err = (err + d).slice(-1500); }); p.on('exit', (c) => (c ? reject(new Error(err)) : resolve()));
 })));
 // Середина и размах каждого голоса: нужны, чтобы сравнивать с ним голос ученика
