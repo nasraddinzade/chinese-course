@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadContent, audioKey, WORD_VOICE, SYLLABLE_VOICE } from './content.mjs';
 import { makeT } from '../../engine/i18n.mjs';
+import { pythonIn } from '../../engine/paths.mjs';
 import { phraseSyllables, typedSyllables, mark } from './pinyin.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), CONTENT = path.resolve(HERE, '../../content/zh'), tOf = (lang) => makeT(lang, new URL('./i18n/', import.meta.url));
@@ -15,7 +16,7 @@ export default {
   /** lang — язык объяснений: ru, az, en. */
   load: ({ lang = 'ru', ...dirs }) => ({ ...loadContent({ contentDir: CONTENT, lang, t: tOf(lang), ...dirs }), tp: tOf(lang) }),
   /** Процесс разбора голоса: JSON-строка на вход, JSON-строка на выход. */
-  analyzer: ({ dataDir }) => ({ command: path.join(dataDir, 'venvs', 'main', 'Scripts', 'python.exe'), args: [path.join(HERE, 'py', 'worker.py')] }),
+  analyzer: ({ dataDir }) => ({ command: pythonIn(dataDir), args: [path.join(HERE, 'py', 'worker.py')] }),
   /** Что процессу разбора нужно знать об образце. */
   reference: (content, key, audioDir) => { const c = content.clips[key]; return c && { key, path: path.join(audioDir, c.file), syl: c.syl, bounds: c.bounds, stats: content.voices[c.voice] || null }; },
 

@@ -6,8 +6,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { jsonrepair } from 'jsonrepair';
+import { DATA_DIR } from './paths.mjs';
 
-export const DATA_DIR = path.resolve(process.env.CHINESE_COURSE_DATA || 'D:\\chinese-course-data');
+export { DATA_DIR };
 const WORK_DIR = path.join(DATA_DIR, 'claude-work');
 const IDLE_MS = 3 * 60 * 1000;
 const HARD_MS = 20 * 60 * 1000;

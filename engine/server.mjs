@@ -2,12 +2,12 @@
 //   node engine/server.mjs [--open]
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { ROOT, DATA_DIR, DB_PATH, AUDIO_DIR, VOICE_DIR, DIST_DIR, HOST, PORT, PACK } from './config.mjs';
 import { openDb, getSettings, setSettings, dayOf, addDays } from './db.mjs';
 import { makeT } from './i18n.mjs';
+import { openUrl } from './paths.mjs';
 import { reviewStore, LEARNED_BOX } from './review.mjs';
 import { gameStore } from './game.mjs';
 import { sessionStore, DAY_STEPS } from './session.mjs';
@@ -21,7 +21,9 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   const db = openDb(dbPath), review = reviewStore(db, pack.id), game = gameStore(db);
   // Содержимое для каждого языка объяснений своё; id одинаковые, поэтому прогресс общий.
   const loaded = new Map(), lang = () => getSettings(db).lang, t = (s, v) => makeT(lang())(s, v);
-  const content = () => { const l = lang(); if (!loaded.has(l)) loaded.set(l, { ...pack.load({ audioDir, lang: l }), t: makeT(l) }); return loaded.get(l); };
+  // Озвучка может ещё идти: появились новые файлы — перечитываем, перезапуск не нужен
+  let seen = 0; const fresh = () => { let m = 0; try { m = fs.statSync(path.join(audioDir, 'index.json')).mtimeMs; } catch { /* звука пока нет */ } if (m !== seen) { seen = m; loaded.clear(); } };
+  const content = () => { fresh(); const l = lang(); if (!loaded.has(l)) loaded.set(l, { ...pack.load({ audioDir, lang: l }), t: makeT(l) }); return loaded.get(l); };
   content(); fs.mkdirSync(voiceDir, { recursive: true });
   const session = sessionStore({ db, pack, content, review, game, settings: () => getSettings(db), introDone: () => setSettings(db, { intro: true }) });
   const reset = resetStore({ db, pack, content, dir: path.join(path.dirname(dbPath), 'backups'), tr: () => t });
@@ -111,6 +113,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'engine
   const pack = (await import(`../packs/${PACK}/pack.mjs`)).default, app = await createServer({ pack });
   try { await app.listen({ host: HOST, port: PORT }); } catch (e) { console.error(e.code === 'EADDRINUSE' ? `Порт ${PORT} занят: возможно, приложение уже запущено.` : e.message); process.exit(1); }
   console.log(`Готово: http://${HOST}:${PORT}`);
-  if (process.argv.includes('--open')) spawn('cmd', ['/c', 'start', '', `http://${HOST}:${PORT}/`], { stdio: 'ignore', detached: true }).unref();
+  if (process.argv.includes('--open')) openUrl(`http://${HOST}:${PORT}/`);
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => app.close().then(() => process.exit(0)));
 }

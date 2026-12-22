@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-DATA = Path(os.environ.get("CHINESE_COURSE_DATA", r"D:\chinese-course-data"))
+DATA = Path(os.environ.get("CHINESE_COURSE_DATA") or Path(__file__).resolve().parents[4] / "chinese-course-data")
 os.environ.setdefault("HF_HOME", str(DATA / "hf"))
 os.environ["HF_HUB_OFFLINE"] = "1"
 warnings.filterwarnings("ignore")

@@ -1,0 +1,11 @@
+# Прямые зависимости: озвучка (kokoro), распознавание (sherpa-onnx), высота голоса (parselmouth).
+# Полный список с версиями в requirements.txt собран командой: uv pip compile --universal
+torch==2.16.0
+kokoro==0.9.4
+misaki[zh]==0.9.4
+sherpa-onnx==2.0.4
+praat-parselmouth==0.4.7
+pypinyin==0.55.0
+soundfile==0.14.0
+numpy==2.5.5
+scipy==1.18.1

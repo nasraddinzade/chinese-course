@@ -1,0 +1,97 @@
+{
+ "about": "Что скачать для китайского пакета. Версии и суммы те, на которых всё проверено.",
+ "python": "3.12",
+ "models": [
+  {
+   "to": "kokoro-v1.1-zh/config.json",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/config.json",
+   "size": 3228,
+   "sha256": "bc333efa5ce4ceff433c8c8e5d027a1eca0166001e4e4a62bea2d26ff7a46890"
+  },
+  {
+   "to": "kokoro-v1.1-zh/kokoro-v1_1-zh.pth",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/kokoro-v1_1-zh.pth",
+   "size": 327247856,
+   "sha256": "b1d8410fa44dfb5c15471fd6c4225ea6b4e9ac7fa03c98e8bea47a9928476e2b"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_010.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_010.pt",
+   "size": 523331,
+   "sha256": "d2eeba86192eee269f600ca6821038034abd017532a1fe68ff7b0e86c2983b2a"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_020.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_020.pt",
+   "size": 523331,
+   "sha256": "18fcd9dae42bd075603858f41400ef83775e6d3aef22c7a28fd375e8ce2e65e6"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_031.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_031.pt",
+   "size": 523331,
+   "sha256": "32f5b8849bfb4fb872747f3db975a87cc1e1100d77240e20aa2d2635030960d7"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_045.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_045.pt",
+   "size": 523331,
+   "sha256": "adf8382d07e442084824ace7b270e30e3ef1fcaab211fdea39aa28ddcfcdf418"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_056.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_056.pt",
+   "size": 523331,
+   "sha256": "bb52dbee51d98e8d866e9fbeebaf9c4ddbf7d64d3817089007838cb39ac0d4b1"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zm_061.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zm_061.pt",
+   "size": 523331,
+   "sha256": "700357029a04e1fd5c5c5ca19b17e1fcf69e4d9c0b89a63087c727b6acf3f2d8"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zf_001.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zf_001.pt",
+   "size": 523331,
+   "sha256": "9bdc9a87e13e9bb1ea3e7803259c2ecbfebaeeb2ff80b5d0c76df1a464c1c962"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zf_024.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zf_024.pt",
+   "size": 523331,
+   "sha256": "56e3f7a15d8d4c49c601c8f1695822ee1024f3e9099b61003ab5d2c0dcb95afc"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zf_042.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zf_042.pt",
+   "size": 523331,
+   "sha256": "68f16707c8c90ca79323ccfd6c1be1555a181c419ad0d3d465951585ac99ecdf"
+  },
+  {
+   "to": "kokoro-v1.1-zh/voices/zf_078.pt",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh/resolve/01e7505bd6a7a2ac4975463114c3a7650a9f7218/voices/zf_078.pt",
+   "size": 523331,
+   "sha256": "432c8fcfeef375ee6776bb258e239b2e6576dd26464f0b1bba96dc805d54b0ce"
+  },
+  {
+   "to": "asr-sensevoice-int8/model.int8.onnx",
+   "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/resolve/355f4d4884d8afd08aef04b9007a8556d7b463b2/model.int8.onnx",
+   "size": 237115547,
+   "sha256": "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d"
+  },
+  {
+   "to": "asr-sensevoice-int8/tokens.txt",
+   "url": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09/resolve/355f4d4884d8afd08aef04b9007a8556d7b463b2/tokens.txt",
+   "size": 315894,
+   "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+  },
+  {
+   "to": "pinyin-kws-wenet",
+   "unpack": "sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01",
+   "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2",
+   "size": 32654866,
+   "sha256": "b2f7c89690dc8ce4c6ed6afeab7cd800c36ad1421fb6b6302b4a4b194cf7f35f"
+  }
+ ]
+}

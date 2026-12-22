@@ -3,11 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DATA_DIR } from '../../engine/paths.mjs';
 import { pinyinIssues } from '../../packs/zh/pinyin.mjs';
 
 const plan = JSON.parse(fs.readFileSync(new URL('./curriculum.json', import.meta.url), 'utf8'));
 const days = plan.lessons.flatMap((l) => l.days);
-const pdf = path.join(process.env.CHINESE_COURSE_DATA || 'D:\\chinese-course-data', 'hsk/syllabus-a/s.txt');
+const pdf = path.join(DATA_DIR, 'hsk/syllabus-a/s.txt');
 
 test('70 уроков по два дня, у каждого дня сцена', () => {
   assert.deepEqual(plan.lessons.map((l) => l.n), Array.from({ length: 70 }, (_, i) => i + 1));

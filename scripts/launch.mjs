@@ -5,13 +5,13 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { ROOT, openUrl } from '../engine/paths.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PORT = Number(process.env.PORT) || 5185, URL_ = `http://127.0.0.1:${PORT}`;
+const PORT = Number(process.env.PORT) || 5185, URL_ = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Отвечает ли сервер. Не fetch: на сразу оборванном соединении он не завершается никогда, и Node молча выходит. */
 const alive = () => new Promise((res) => { const end = (v) => { clearTimeout(t); q.destroy(); res(v); }, t = setTimeout(() => end(false), 2000), q = http.get(`${URL_}/api/settings`, (r) => { r.resume(); end(r.statusCode === 200); }); q.on('error', () => end(false)); });
-const show = () => { console.log(`Открываю ${URL_}`); if (!process.env.COURSE_NO_OPEN) spawn('cmd', ['/c', 'start', '', `${URL_}/`], { stdio: 'ignore', detached: true }).unref(); };
+const show = () => { console.log(`Открываю ${URL_}`); if (!process.env.COURSE_NO_OPEN) openUrl(`${URL_}/`); };
 /** Именованный канал как замок: занят, пока жив первый запуск, и сам освобождается, даже если тот упал. */
 const lock = () => new Promise((res) => { const s = net.createServer(); s.once('error', () => res(null)); s.listen(process.platform === 'win32' ? `\\\\.\\pipe\\chinese-course-${PORT}` : path.join(ROOT, `.launch-${PORT}.sock`), () => res(s)); });
 const npm = (...a) => { if (spawnSync('npm', a, { cwd: ROOT, stdio: 'inherit', shell: true }).status !== 0) throw new Error(`не получилось: npm ${a.join(' ')}`); };

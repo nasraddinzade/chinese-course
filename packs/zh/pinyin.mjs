@@ -1,9 +1,9 @@
 // Пиньинь: разбор на слоги, запись знаками, сравнение со словарями и то, как фраза звучит на самом деле.
 // Нужен и при сборке уроков, и в приложении (диктант пиньинем). Слог внутри кода — «hao3», тон 5 нейтральный.
 
-import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pinyin } from 'pinyin-pro';
+import { pythonIn } from '../../engine/paths.mjs';
 
 export const han = (s) => (String(s ?? '').match(/\p{Script=Han}/gu) || []).join('');
 const MARK = { '\u0304': 1, '\u0301': 2, '\u030c': 3, '\u0300': 4 };
@@ -64,7 +64,7 @@ const byPro = (text) => mergeEr(text, pinyin(han(text), { toneType: 'num', type:
 
 /** Второе мнение: pypinyin одним запуском на все строки. Нет Python — честно null, а не «совпало». */
 export function byPypinyin(texts) {
-  const py = path.join(process.env.CHINESE_COURSE_DATA || 'D:\\chinese-course-data', 'venvs', 'main', 'Scripts', 'python.exe');
+  const py = pythonIn();
   const code = "import sys,json\nfrom pypinyin import lazy_pinyin,Style\nt=json.loads(sys.stdin.buffer.read())\nsys.stdout.buffer.write(json.dumps([lazy_pinyin(x,style=Style.TONE3,neutral_tone_with_five=True,v_to_u=True,tone_sandhi=False) if x else [] for x in t]).encode())";
   const r = spawnSync(py, ['-c', code], { input: JSON.stringify(texts.map(han)), maxBuffer: 1e8, windowsHide: true });
   if (r.status !== 0) return null;

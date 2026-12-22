@@ -1,16 +1,17 @@
 // Озвучка готовых уроков и сверка звука.   node packs/zh/build/voice.mjs [--procs 2] [--again]
-// --again перечитывает то, что сверка не подтвердила.
+// --again перечитывает то, что сверка не подтвердила; --lesson 1 — только один урок, без тренажёра тонов.
 // Слова и слоги берём у живых дикторов, фразы читает Kokoro по проверенному пиньиню. Каждый файл слушают две модели распознавания.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { DATA_DIR } from '../../../engine/claude.mjs';
+import os from 'node:os';
+import { DATA_DIR, pythonIn } from '../../../engine/paths.mjs';
 import { utterances, audioKey, WORD_VOICE, SYLLABLE_VOICE } from '../content.mjs';
 import { spoken } from '../pinyin.mjs';
 
-const OUT = path.join(DATA_DIR, 'audio', 'zh'), HUMAN = path.join(DATA_DIR, 'audio', 'human'), INDEX = path.join(OUT, 'index.json'), PROCS = Number(process.argv[process.argv.indexOf('--procs') + 1]) || 2;
+const OUT = path.join(DATA_DIR, 'audio', 'zh'), HUMAN = path.join(DATA_DIR, 'audio', 'human'), INDEX = path.join(OUT, 'index.json'), opt = (n) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : null), PROCS = Number(opt('--procs')) || (os.totalmem() > 12e9 ? 2 : 1), ONLY = Number(opt('--lesson')) || 0; // процесс занимает около 2 ГБ
 const CMN = 'https://raw.githubusercontent.com/hugolpz/audio-cmn/master/64k/';
-fs.mkdirSync(OUT, { recursive: true }); for (const d of ['yue', 'chen']) fs.mkdirSync(path.join(HUMAN, d), { recursive: true });
+for (const d of [OUT, path.join(DATA_DIR, 'lessons')]) fs.mkdirSync(d, { recursive: true }); for (const d of ['yue', 'chen']) fs.mkdirSync(path.join(HUMAN, d), { recursive: true });
 const jobs = new Map(), v = (p) => p.map((x) => (typeof x === 'string' ? x.replace(/ü/g, 'v') : x));
 const add = (voice, text, py, kind, where, parts) => { const key = audioKey(voice, text, py); if (!jobs.has(key)) jobs.set(key, { key, voice, text, kind, where, parts: v(parts ?? spoken(text, py)), out: path.join(OUT, `${key}.mp3`) }); if (kind === 'drill') jobs.get(key).split = true; }; // границы слогов нужны только тому, что ученик повторяет голосом
 for (const f of fs.readdirSync('content/zh/lessons').filter((x) => x.endsWith('.json'))) for (const u of utterances(JSON.parse(fs.readFileSync(path.join('content/zh/lessons', f), 'utf8')))) add(u.voice, u.text, u.py, u.kind, u.where);
@@ -22,16 +23,16 @@ for (const p of [...bank.pairs, ...bank.minimal.flat()]) add(WORD_VOICE, p.w, p.
 
 const index = fs.existsSync(INDEX) ? JSON.parse(fs.readFileSync(INDEX, 'utf8')) : { clips: {}, voices: {} };
 for (const k of Object.keys(index.clips)) if (!jobs.has(k)) delete index.clips[k];
-const todo = [...jobs.values()].filter((j) => !index.clips[j.key] || !fs.existsSync(j.out) || (j.split && index.clips[j.key].rough) || (index.clips[j.key].miss.length > 0 && (process.argv.includes('--again') || (!index.clips[j.key].human && !index.clips[j.key].tried)))).filter((j) => j.kind !== 'syllable' && j.kind !== 'drill' || !index.missing?.includes(j.key));
+const todo = [...jobs.values()].filter((j) => !ONLY || new RegExp(`^(${ONLY}\\.|урок ${ONLY} )`).test(j.where)).filter((j) => !index.clips[j.key] || !fs.existsSync(j.out) || (j.split && index.clips[j.key].rough) || (index.clips[j.key].miss.length > 0 && (process.argv.includes('--again') || (!index.clips[j.key].human && !index.clips[j.key].tried)))).filter((j) => j.kind !== 'syllable' && j.kind !== 'drill' || !index.missing?.includes(j.key));
 // Записи людей: что есть в audio-cmn, то и берём
 if (todo.some((j) => j.kind !== 'phrase')) {
-  const have = new Set((await (await fetch('https://api.github.com/repos/hugolpz/audio-cmn/git/trees/HEAD?recursive=1')).json()).tree?.map((x) => x.path));
-  if (!have.size) throw new Error('список audio-cmn не получен');
+  // Список готовых записей. GitHub не ответил — просто пробуем каждую
+  const tree = await fetch('https://api.github.com/repos/hugolpz/audio-cmn/git/trees/HEAD?recursive=1').then((r) => r.json()).then((j) => j.tree, () => null), have = tree && new Set(tree.map((x) => x.path));
   const q = todo.filter((j) => j.kind !== 'phrase'); let got = 0;
   await Promise.all(Array.from({ length: 12 }, async () => {
     for (let j; (j = q.pop());) {
       const s = j.kind === 'syllable', rel = s ? `syllabs/cmn-${j.text}.mp3` : `hsk/cmn-${j.text}.mp3`, file = path.join(HUMAN, s ? 'chen' : 'yue', `${j.text}.mp3`);
-      if (!fs.existsSync(file)) { if (!have.has(`64k/${rel}`)) continue; const r = await fetch(CMN + rel.split('/').map(encodeURIComponent).join('/')).catch(() => null); if (!r?.ok) continue; fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); }
+      if (!fs.existsSync(file)) { if (have && !have.has(`64k/${rel}`)) continue; const r = await fetch(CMN + rel.split('/').map(encodeURIComponent).join('/')).catch(() => null); if (!r?.ok) continue; fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); }
       j.human = file; got++;
     }
   }));
@@ -43,7 +44,7 @@ console.log(`озвучить ${work.length} из ${jobs.size}`);
 const save = () => { fs.writeFileSync(INDEX + '.tmp', JSON.stringify(index)); fs.renameSync(INDEX + '.tmp', INDEX); };
 let n = 0; const t0 = Date.now(), failed = [];
 if (work.length) await Promise.all(Array.from({ length: Math.min(PROCS, work.length) }, () => new Promise((resolve, reject) => {
-  const p = spawn(path.join(DATA_DIR, 'venvs', 'main', 'Scripts', 'python.exe'), ['packs/zh/py/voice.py'], { windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } }); let buf = '', err = '';
+  const p = spawn(pythonIn(), ['packs/zh/py/voice.py'], { windowsHide: true, env: { ...process.env, PYTHONUTF8: '1' } }); let buf = '', err = '';
   const next = () => { const j = work.shift(); if (j) p.stdin.write(JSON.stringify(j) + '\n'); else p.stdin.end(); };
   p.stdout.setEncoding('utf8'); p.stdout.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); if (m.ready) { next(); continue; } if (m.error) failed.push(m); else index.clips[m.key] = m.clip; if (++n % 50 === 0) { save(); console.log(`${n}, ${Math.round((Date.now() - t0) / 1000)} с`); } next(); } });
   p.stderr.on('data', (d) => { err = (err + d).slice(-1500); }); p.on('exit', (c) => (c ? reject(new Error(err)) : resolve()));

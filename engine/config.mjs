@@ -1,10 +1,9 @@
 // Пути и адрес. Данные (база, звук, записи голоса, модели) лежат вне репозитория.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { DATA_DIR, ROOT } from './paths.mjs';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const DATA_DIR = path.resolve(process.env.CHINESE_COURSE_DATA || 'D:\\chinese-course-data');
+export { DATA_DIR, ROOT };
 export const DB_PATH = process.env.COURSE_DB || path.join(DATA_DIR, 'course.sqlite');
 export const AUDIO_DIR = path.join(DATA_DIR, 'audio');
 export const VOICE_DIR = path.join(DATA_DIR, 'voice');

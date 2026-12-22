@@ -1,4 +1,5 @@
 ﻿# Рисует иконку и кладёт ярлык «Китайский» на рабочий стол.   powershell -ExecutionPolicy Bypass -File scripts\shortcut.ps1
+param([ValidateSet('ru', 'az', 'en')][string]$Lang = 'ru')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent; $ico = Join-Path $PSScriptRoot 'course.ico'
 Add-Type -AssemblyName System.Drawing
@@ -32,7 +33,7 @@ foreach ($s in $sizes) { $f.Write([byte]($s % 256)); $f.Write([byte]($s % 256));
 foreach ($s in $sizes) { $f.Write([byte[]]$img[$s]) }; $f.Close()
 
 # WScript.Shell портит кириллицу в имени файла, поэтому создаём латиницей и переименовываем
-$desk = [Environment]::GetFolderPath('Desktop'); $tmp = Join-Path $desk 'chinese-course.lnk'; $link = Join-Path $desk 'Китайский.lnk'
+$desk = [Environment]::GetFolderPath('Desktop'); $tmp = Join-Path $desk 'chinese-course.lnk'; $link = Join-Path $desk (@{ ru = 'Китайский'; az = 'Çin dili'; en = 'Chinese course' }[$Lang] + '.lnk')
 $l = (New-Object -ComObject WScript.Shell).CreateShortcut($tmp)
 $l.TargetPath = Join-Path $PSScriptRoot 'start.cmd'; $l.WorkingDirectory = $root; $l.IconLocation = "$ico,0"; $l.WindowStyle = 7; $l.Description = 'Chinese course'; $l.Save()
 Move-Item -LiteralPath $tmp -Destination $link -Force

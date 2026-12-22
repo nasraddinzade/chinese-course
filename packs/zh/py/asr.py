@@ -7,7 +7,7 @@ import numpy as np
 
 from pinyin import merge_erhua, syl
 
-DATA = Path(os.environ.get("CHINESE_COURSE_DATA", r"D:\chinese-course-data"))
+DATA = Path(os.environ.get("CHINESE_COURSE_DATA") or Path(__file__).resolve().parents[4] / "chinese-course-data")
 M = DATA / "models"
 
 
