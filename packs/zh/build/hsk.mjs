@@ -20,6 +20,8 @@ export function parseCsv(text) {
   return rows.filter((r) => r.length > 1).map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] ?? ''])));
 }
 const read = (...p) => fs.readFileSync(path.join(dir, ...p), 'utf8');
+/** Списки для сверки плана. Урокам и переводам они не нужны, поэтому у нового пользователя их может не быть. */
+const extra = (...p) => (fs.existsSync(path.join(dir, ...p)) ? parseCsv(read(...p)) : []);
 const lvl = (s) => Number(String(s).match(/\d/)?.[0] || 9);
 const put = (m, w, l) => { const k = w.trim(); if (k && (!m.has(k) || m.get(k) > l)) m.set(k, l); };
 /** «爸爸|爸», «有（一）点儿», «好2» → все формы записи. */
@@ -37,7 +39,7 @@ export function loadHsk() {
   }
   // Счётные слова из грамматической части программы (стр. 383, уровень 1): в списке слов их нет отдельной строкой.
   for (const x of ['杯']) put(exam, x, 1);
-  for (const r of parseCsv(read('fxbin', 'all.csv'))) { for (const f of forms(r.word)) { put(exam2, f, lvl(r.hsk3_level)); if (/\d/.test(r.hsk2_level)) put(old, f, lvl(r.hsk2_level)); } }
-  for (const r of parseCsv(read('ivankra', 'hsk30.csv'))) for (const f of forms(r.Simplified)) put(std, f, lvl(r.Level));
+  for (const r of extra('fxbin', 'all.csv')) { for (const f of forms(r.word)) { put(exam2, f, lvl(r.hsk3_level)); if (/\d/.test(r.hsk2_level)) put(old, f, lvl(r.hsk2_level)); } }
+  for (const r of extra('ivankra', 'hsk30.csv')) for (const f of forms(r.Simplified)) put(std, f, lvl(r.Level));
   return { exam, exam2, std, old, py };
 }

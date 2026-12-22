@@ -1,4 +1,34 @@
-# Курс китайского (chinese-course)
+# Курс китайского · Çin dili kursu · Chinese course
+
+**RU.** Локальная программа для изучения китайского с нуля. Объяснения на русском, азербайджанском и английском.
+**AZ.** Çin dilini sıfırdan öyrənmək üçün lokal proqram. İzahlar Azərbaycan, rus və ingilis dillərindədir.
+**EN.** A local app for learning Chinese from zero, with explanations in English, Azerbaijani and Russian.
+
+## Поднять у себя · Özünüzdə qurun · Set it up
+
+Нужны [Node.js 22+](https://nodejs.org), [Claude Code](https://claude.com/claude-code), около 3 ГБ на диске и микрофон, если хотите говорить вслух. Проверено на Windows 11.
+
+1. Откройте Claude Code в пустой папке.
+2. Вставьте одну из фраз:
+
+> Скачай https://github.com/nasraddinzade/chinese-course, подними у меня и сделай всё рабочим: установи, скачай модели, сгенерируй озвучку и запусти.
+
+> https://github.com/nasraddinzade/chinese-course layihəsini yüklə, məndə qur və tam işlək vəziyyətə gətir: hər şeyi quraşdır, modelləri endir, səsləndirməni yarat və işə sal.
+
+> Clone https://github.com/nasraddinzade/chinese-course, set it up on my computer and make everything work: install it, download the models, generate the audio and launch it.
+
+Claude прочитает [CLAUDE.md](CLAUDE.md) и сделает остальное. Первый урок готов через несколько минут после установки, все десять озвучиваются 30–60 минут, заниматься можно сразу.
+
+**Без Claude** то же самое делают две команды:
+
+```powershell
+git clone https://github.com/nasraddinzade/chinese-course
+cd chinese-course; node scripts/setup.mjs --lang ru
+```
+
+`--lang` принимает `ru`, `az` или `en`. Прервалось — запустите ещё раз, готовое не переделывается.
+
+## О программе
 
 Локальное приложение для изучения путунхуа с нуля до бытового разговорного уровня (лексика и грамматика HSK 1–4).
 Всё работает на этом компьютере: озвучка, распознавание речи и анализ тонов на процессоре. Уроки заранее
@@ -62,7 +92,7 @@ npm run probes
 ## Где что лежит
 
 - `probes/` — код проб: `tts` (озвучка), `asr` (распознавание), `tones` (тоны), `content` (урок через Claude), `common` (общее).
-- `D:\chinese-course-data` — модели, звук, записи голоса, списки HSK. В git не попадает.
+- `chinese-course-data` рядом с репозиторием — модели, звук, прогресс, записи голоса. В git не попадает.
   Другая папка задаётся переменной окружения `CHINESE_COURSE_DATA`.
 
 ## Чей звук

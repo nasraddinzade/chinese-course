@@ -92,6 +92,13 @@
    "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-wenetspeech-3.3M-2024-01-01.tar.bz2",
    "size": 32654866,
    "sha256": "b2f7c89690dc8ce4c6ed6afeab7cd800c36ad1421fb6b6302b4a4b194cf7f35f"
+  },
+  {
+   "to": "../hsk/bezlant/all.csv",
+   "url": "https://raw.githubusercontent.com/bezlant/hsk-3-vocabulary/6d3b8d7791397bb9c378d98d6bd767512d99f8bb/hsk-3.0-vocabulary.csv",
+   "size": 721704,
+   "sha256": "48a71eab5cb9b284f6b8f33e285f20aba1a725b784985cf2b7bb21421cf992a4",
+   "about": "Список слов HSK 3.0 (CC BY-SA 4.0): нужен только для новых уроков"
   }
  ]
 }
