@@ -489,6 +489,10 @@
      "py": "Nǐ jiào shénme láizhe?",
      "ru": "Как там тебя зовут?"
     }
+   },
+   {
+    "path": "dialogue.11.tokens.1.ru",
+    "value": "называть (кого-то)"
    }
   ]
  },
