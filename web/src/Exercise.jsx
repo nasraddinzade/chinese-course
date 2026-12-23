@@ -18,7 +18,7 @@ export function Exercise({ e, onDone, onAnswer }) {
   const Body = { order: Order, match: Match, translate: Translate }[e.type] || Options;
   return <div className="exercise">
     <Body e={e} res={res} answer={answer} />
-    <div className="verdict" aria-live="polite">{res && <><p className={res.ok ? 'good' : 'bad'}><b>{res.ok ? tr('Верно.') : tr('Неверно.')}</b> {!res.ok && e.type !== 'match' && trx('Правильно: {a}', { a: <T s={e.answer} rich={e.rich} size="s" /> })}</p>{e.why && <p className="soft">{e.why}</p>}{e.say?.ru && <p className="soft">{trx('Прозвучало: {a}', { a: <><Phrase x={e.say} size="s" plain show={{ script: true, reading: true }} /> {e.say.ru}</> })}</p>}
+    <div className="verdict" aria-live="polite">{res && <><p className={res.ok ? 'good' : 'bad'}><b>{res.ok ? tr('Верно.') : tr('Неверно.')}</b> {!res.ok && e.type !== 'match' && trx('Правильно: {a}', { a: <T s={e.answer} rich={e.rich} size="s" /> })}</p>{e.why && <p className="soft">{e.why}</p>}{e.say?.ru && <p className="soft">{trx('Прозвучало: {a}', { a: <><Phrase x={e.say} size="s" show={{ script: true, reading: true }} /> {e.say.ru}</> })}</p>}
       <button className="main" onClick={next}>{tr('Дальше')}<Kbd>Enter</Kbd></button></>}</div>
   </div>;
 }

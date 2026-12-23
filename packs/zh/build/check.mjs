@@ -120,7 +120,8 @@ export function checkDay(day, spec, { second, official = new Map() } = {}) {
     checkExercise(e).forEach((b) => add('error', `exercises.${i}`, b));
     const text = [e.text, e.answer, ...(e.options || []).map((o) => o.text ?? o), ...(e.pairs || []).map((p) => p.zh)].filter((x) => /\p{Script=Han}/u.test(x || '')).join('|');
     const s = [...new Set(strange(text))]; if (s.length) add('error', `exercises.${i}`, `непройденное: ${s.join(' ')}`);
-    if (e.say) { const u = strange(e.say.text).filter((x) => !covered(x)); if (u.length > 1) add('error', `exercises.${i}.say`, `незнакомого слишком много: ${u.join(' ')}`); }
+    // Слово из listen засчитывается, только если оно прозвучало в диалоге этого или прошлого дня: сам список ученику не показан
+    if (e.say) { const u = strange(e.say.text).concat([...listen].filter((w) => e.say.text.includes(w))).filter((x) => !spoken.includes(x) && !spec.heard?.has(x) && !okWord(x)); if (u.length) add('error', `exercises.${i}.say`, `этого ещё не показывали: ${[...new Set(u)].join(' ')}`); }
   });
   return issues;
 }

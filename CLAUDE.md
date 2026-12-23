@@ -49,6 +49,6 @@ Claude Code login is only needed to write NEW lessons or translations (`claude -
 - `engine/` and `web/` know nothing about Chinese; everything language-specific is in `packs/zh` and `content/zh`. The boundary is described in `docs/language-pack.md`.
 - Any interface text goes through `tr()` and must exist in `engine/i18n/*.json` or `packs/zh/i18n/*.json` for `az` and `en`; a test enforces it.
 - Lesson files are generated. Manual corrections go to `content/zh/lessons-fixes.json`, translation corrections directly to `content/zh/i18n/<lang>/*.json`.
-- Never ask the learner about something that has not been explained yet.
+- Never ask the learner about something that has not been explained yet. `packs/zh/build/seen.mjs` walks the course in the learner's order and fails the tests if a task uses a word not yet shown on screen (the "В жизни" section comes after the exercises).
 - Test with a separate database so real progress stays intact: `COURSE_DB=<temp file> PORT=5187 node engine/server.mjs`. Add `?mic=ref` to the page address to feed the reference recording instead of a microphone.
 - Never commit models, audio, voice recordings, SQLite files or personal data.

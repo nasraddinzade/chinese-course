@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { pinyinIssues, han, spoken } from '../../packs/zh/pinyin.mjs';
 import { loadContent, utterances } from '../../packs/zh/content.mjs';
 import { checkExercise } from '../../packs/zh/build/check.mjs';
+import { unknownParts, unseenInTasks } from '../../packs/zh/build/seen.mjs';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), 'utf8')), plan = read('./curriculum.json');
 const lessons = fs.readdirSync(new URL('./lessons/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`./lessons/${f}`)), days = lessons.flatMap((l) => l.days);
@@ -30,4 +31,12 @@ test('приложение видит уроки: у фраз есть слов�
   for (const l of c.lines.values()) assert.ok(l.tokens.some((t) => t.syl?.length), l.id);
   for (const d of c.days.values()) for (const g of d.grammar) for (const e of g.examples) assert.ok(e.tokens?.length, `${g.id} ${e.text}`);
   const ids = days.flatMap((d) => [...d.dialogue, ...d.exercises].map((x) => x.id)); assert.equal(new Set(ids).size, ids.length);
+});
+
+test('задания не спрашивают о том, чего ещё не показывали', () => {
+  const words = plan.lessons.flatMap((l) => l.days.flatMap((d) => d.words.map((w) => w.w)));
+  assert.deepEqual(unseenInTasks(lessons, words).map((u) => `${u.where}: ${u.text} → ${u.unknown.join(' ')}`), []);
+  // Контроль: та самая фраза, на которой споткнулся ученик, обязана ловиться
+  const broken = structuredClone(lessons); broken[0].days[0].exercises[6].say.text = '不好意思，叫什么来着？'; broken[0].days[0].listen.push({ w: '不好意思', py: 'bù hǎoyìsi', ru: 'x' });
+  assert.match(unseenInTasks(broken, words).map((u) => u.where + u.unknown.join()).join(), /1\.1 exercises\.6.*意思/); assert.deepEqual(unknownParts('我喝茶', new Set(['我', '喝'])), ['茶']);
 });

@@ -9,6 +9,7 @@ import { runJobs } from '../../../engine/jobs.mjs';
 import { checkDay, applyFix, phrases, LATIN_OK } from './check.mjs';
 import { pinyinIssues } from '../pinyin.mjs';
 import { loadHsk } from './hsk.mjs';
+import { unseenInTasks } from './seen.mjs';
 import { HERO, CAST, WHO } from './story.mjs';
 
 const plan = JSON.parse(fs.readFileSync('content/zh/curriculum.json', 'utf8')), hsk = loadHsk();
@@ -52,7 +53,7 @@ ${WHO}
 3. Пиньинь: СЛОВАРНЫЕ тоны, 一 всегда yī, 不 всегда bù, третьи тоны не меняются, нейтральный тон без знака. Изменения тонов приложение считает само.
 4. Каждое новое слово дня есть в words с примером, и не меньше двух третей звучит в диалоге. Примеры слов и грамматики только из пройденного и новых слов.
 5. Каждая конструкция дня звучит в диалоге, лучше дважды. 3–4 примера, 1–3 ошибки именно русскоговорящих. В wrong фраза действительно неверна у носителя, а не просто реже.
-6. Упражнений 9–11, все семь типов хотя бы раз, про сегодняшние слова и конструкции. Верный ответ один: неверные варианты однозначно неверны. В listen и react фразы, которые он правда услышит.
+6. Упражнений 9–11, все семь типов хотя бы раз, про сегодняшние слова и конструкции. Верный ответ один: неверные варианты однозначно неверны. В listen и react фразы, которые он правда услышит, но ТОЛЬКО из слов, уже прозвучавших в диалоге этого дня или пройденных раньше: упражнение не вводит ничего нового.
 7. Русский тёплый и ясный, без канцелярита.`;
 
 const fixSchema = 'Ответ: {"fixes":[{"path":"dialogue.3","value":<новое значение целиком для этого пути>}]}. path как в замечании, счёт с 0; value null удаляет элемент списка. Меняй как можно меньше. Если меняешь реплику, проверь tokens, listen и grammar.lines, которые на неё ссылаются, и пришли правки и для них.';
@@ -117,7 +118,8 @@ async function main() {
   // Правки редактора ложатся поверх, и проверки проходят заново. Замечание рецензента к исправленному месту снято.
   for (const [id, r] of done) {
     const mine = fixes[id] || []; let day = r.day; for (const f of mine) { const next = applyFix(day, f.path, f.value); if (!next) throw new Error(`правка ${id} ${f.path} не легла`); day = next; }
-    const all = checkDay(day, daySpec(id), { official }), fixed = (w) => mine.some((f) => f.path === w || f.path.startsWith(`${w}.`) || w.startsWith(`${f.path}.`));
+    const heard = new Set([...done].filter(([x]) => DAYS.findIndex((q) => q.id === x) < DAYS.findIndex((q) => q.id === id)).flatMap(([, q]) => q.day.dialogue.flatMap((l) => l.tokens.map((t) => t.w))));
+    const all = checkDay(day, { ...daySpec(id), heard }, { official }), fixed = (w) => mine.some((f) => f.path === w || f.path.startsWith(`${w}.`) || w.startsWith(`${f.path}.`));
     done.set(id, { ...r, day, open: [...r.open.filter((o) => o.by === 'рецензент' && !fixed(o.where)), ...all.filter((i) => i.level === 'error').map((i) => ({ ...i, by: 'проверка' }))], disputes: all.filter((i) => i.level === 'review') });
   }
   // Споры о чтении: отдельный запрос, который не знает, что предложил автор
@@ -136,6 +138,9 @@ async function main() {
       lines.push(`## День ${d.id}. ${d.title}`, '', ...r.open.map((o) => `- [ ] ${o.where}: ${o.what}`), ...w.map((x) => `- [ ] ${x.where}: «${x.text}», ${x.ch}: в уроке ${x.got}, другое мнение ${x.right}`), '');
     }
   }
+  // Весь курс подряд, глазами ученика
+  const files = fs.readdirSync(OUT).filter((f) => f.endsWith('.json')).sort().map((f) => JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8')));
+  for (const u of unseenInTasks(files, plan.lessons.flatMap((l) => l.days.flatMap((d) => d.words.map((w) => w.w))))) { const s = `РАНО: ${u.where}: «${u.text}», ещё не показывали ${u.unknown.join(' ')}`; console.log(s); lines.push(`- [ ] ${s}`); }
   fs.writeFileSync(path.join(DATA_DIR, 'lessons', 'review-text.md'), lines.join('\n'));
   console.log(`готово дней ${done.size} из ${ids.length}, споров о чтении ${disp.length}, под вопросом ${wrong.length}`);
 }
