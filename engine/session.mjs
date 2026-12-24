@@ -3,17 +3,18 @@ import { dayOf } from './db.mjs';
 import { shadowLines } from './cards.mjs';
 
 export const DAY_STEPS = ['dialogue', 'words', 'grammar', 'exercises', 'shadow', 'listen', 'life'];
-const MINUTES = { intro: 10, review: 8, drill: 4, dialogue: 8, words: 4, grammar: 7, exercises: 5, shadow: 6, listen: 5, life: 2, summary: 1 };
+const MINUTES = { intro: 10, signs: 7, review: 8, drill: 4, dialogue: 8, words: 4, grammar: 7, exercises: 5, shadow: 6, listen: 5, life: 2, summary: 1 };
 const XP = { dialogue: 15, words: 10, grammar: 15, exercises: 15, shadow: 20, listen: 15, life: 5 };
 
 /** Состав занятия. backlog — сколько повторений накопилось: после большого пропуска новое не даём, сначала возвращаем старое. */
-export function planSession({ backlog, cap, minutes, next, last, dayDone = {}, intro = false }) {
+export function planSession({ backlog, cap, minutes, next, last, dayDone = {}, intro = false, signs = false }) {
   const held = !!next && backlog > cap * 1.5, day = held ? last : next || last, steps = [];
   if (intro) steps.push({ kind: 'intro' }); // в первый раз сначала объясняем, тренировка внутри объяснения
   if (backlog) steps.push({ kind: 'review' });
   if (!intro) steps.push({ kind: 'drill' });
   const main = !day ? [] : held || !next ? ['shadow', 'listen'] : DAY_STEPS.filter((k) => !dayDone[k]);
-  for (const kind of main) steps.push({ kind, day });
+  // Знаки письма: после упражнений, пока голова отдыхает от грамматики. В день возврата долгов новых не даём.
+  for (const kind of main) { if (signs && !held && kind === 'shadow') steps.push({ kind: 'signs' }); steps.push({ kind, day }); }
   steps.push({ kind: 'summary' });
   let total = steps.reduce((a, s) => a + MINUTES[s.kind], 0);
   // Времени мало — уходит то, что само вернётся завтра. Новый материал дня не режем.
@@ -32,6 +33,9 @@ export function sessionStore({ db, pack, content, review, game, settings, introD
   const row = (s) => s && { id: s.id, day: s.day, started: s.started, finished: s.finished, at: s.at, seconds: s.seconds, results: JSON.parse(s.results), ...JSON.parse(s.plan) };
   const dayState = (id) => { const d = q.day.get(pack.id, id); return { steps: d ? JSON.parse(d.steps) : {}, done: d?.done || null }; };
   const ids = () => [...content().days.keys()], nextDay = () => ids().find((id) => !dayState(id).done) || null, lastDay = () => ids().filter((id) => dayState(id).done).at(-1) || null;
+  /** Урок знаков пройден: они уходят в повторение и начинают появляться в текстах. */
+  const learnSigns = (list) => { const refs = (Array.isArray(list) ? list : []).filter((x) => content().signs?.has(x) && !review.get('sign', x)).slice(0, 10); if (refs.length && review.add(refs.map((ref) => ({ kind: 'sign', ref })), dayOf())) game.add('signs', 15, { n: refs.length }); return refs.length; };
+  const signsLeft = () => { const all = content().signs; return !!pack.signLesson && !!all?.size && [...all.keys()].some((id) => !review.get('sign', id)); };
   const needIntro = () => !!pack.intro && !settings().intro;
   /** Незаконченное занятие. Если вводной части в нём нет, а она ещё не пройдена и урок не начат, она встаёт вперёд. */
   const current = () => {
@@ -41,7 +45,7 @@ export function sessionStore({ db, pack, content, review, game, settings, introD
     db.prepare('UPDATE sessions SET plan = ? WHERE id = ?').run(JSON.stringify({ ...p, minutes: all.reduce((a, x) => a + x.minutes, 0), steps: all }), s.id);
     return row(q.get.get(s.id, pack.id));
   };
-  const plan = () => { const next = nextDay(); return planSession({ backlog: review.dueCount(dayOf()), cap: settings().reviewCap, minutes: settings().minutes, next, last: lastDay(), intro: needIntro(), dayDone: next ? dayState(next).steps : {} }); };
+  const plan = () => { const next = nextDay(); return planSession({ backlog: review.dueCount(dayOf()), cap: settings().reviewCap, minutes: settings().minutes, next, last: lastDay(), intro: needIntro(), signs: signsLeft(), dayDone: next ? dayState(next).steps : {} }); };
 
   /** Шаг дня пройден: отметить и положить выученное в повторение. Повторный вызов ничего не удваивает. */
   function completeStep(dayId, kind, today = dayOf()) {
@@ -63,6 +67,7 @@ export function sessionStore({ db, pack, content, review, game, settings, introD
     allDays: () => new Map(q.days.all(pack.id).map((d) => [d.day_id, { steps: JSON.parse(d.steps), done: d.done }])),
     finishedToday: () => q.today.get(pack.id, dayOf()).n,
     current,
+    learnSigns,
     /** Незаконченное занятие продолжается, сколько бы дней ни прошло; новое создаётся, только если такого нет. */
     start(today = dayOf()) { const open = current(); if (open) return open; const id = q.ins.run(pack.id, today, new Date().toISOString(), JSON.stringify(plan())).lastInsertRowid; return row(q.get.get(id, pack.id)); },
     /** Сохранить место: at — номер шага, result — что внутри шага (позиция, ответы). done — шаг закончен. */
@@ -72,6 +77,7 @@ export function sessionStore({ db, pack, content, review, game, settings, introD
       if (st) s.results[step] = { ...s.results[step], ...result, ...(done ? { done: true } : {}) };
       const gain = done && st?.day && DAY_STEPS.includes(st.kind) ? completeStep(st.day, st.kind) : null;
       if (done && st?.kind === 'intro' && !settings().intro) { introDone(); game.add('intro', 15); }
+      if (done && st?.kind === 'signs') learnSigns(result?.learned);
       const pos = Math.min(Math.max(0, Number.isInteger(at) ? at : s.at), s.steps.length - 1);
       q.save.run(pos, JSON.stringify(s.results), Math.min(1800, Math.max(0, Math.round(seconds) || 0)), id);
       return { ...row(q.get.get(id, pack.id)), gain };

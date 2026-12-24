@@ -23,7 +23,7 @@ const MIGRATIONS = [`
 
 export const DEFAULTS = {
   minutes: 45, reviewCap: 40, intro: false, lang: 'ru', theme: 'auto', speed: 1,
-  show: { script: true, reading: true, translation: false, colors: true },
+  show: { glyphs: false, reading: true, translation: false, colors: true },
 };
 
 const ALLOWED = { lang: LANGS, theme: ['auto', 'light', 'dark'] };

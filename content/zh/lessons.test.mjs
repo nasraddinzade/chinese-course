@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { pinyinIssues, han, spoken } from '../../packs/zh/pinyin.mjs';
-import { loadContent, utterances } from '../../packs/zh/content.mjs';
+import { loadContent, prepareCourse, utterances } from '../../packs/zh/content.mjs';
 import { checkExercise } from '../../packs/zh/build/check.mjs';
 import { unknownParts, unseenInTasks } from '../../packs/zh/build/seen.mjs';
 
@@ -39,4 +39,20 @@ test('задания не спрашивают о том, чего ещё не �
   // Контроль: та самая фраза, на которой споткнулся ученик, обязана ловиться
   const broken = structuredClone(lessons); broken[0].days[0].exercises[6].say.text = '不好意思，叫什么来着？'; broken[0].days[0].listen.push({ w: '不好意思', py: 'bù hǎoyìsi', ru: 'x' });
   assert.match(unseenInTasks(broken, words).map((u) => u.where + u.unknown.join()).join(), /1\.1 exercises\.6.*意思/); assert.deepEqual(unknownParts('我喝茶', new Set(['我', '喝'])), ['茶']);
+});
+
+const notes = read('./line-notes.json');
+test('разборы фраз: в каждом дне, приклеены к настоящим репликам, примеры из виденных слов', () => {
+  const words = plan.lessons.flatMap((l) => l.days.flatMap((d) => d.words.map((w) => w.w)));
+  for (const d of days) { const n = notes[d.id] || []; assert.ok(n.length >= 3, `${d.id}: разборов ${n.length}`); assert.equal(new Set(n.map((x) => x.text)).size, n.length, d.id); for (const x of n) { assert.ok(d.dialogue.some((l) => l.text === x.text), `${d.id}: нет реплики ${x.text}`); assert.ok(x.literal && x.note.length >= 60, `${d.id} ${x.text}`); } }
+  assert.deepEqual(unseenInTasks(lessons, words, { notes }).map((u) => `${u.where}: ${u.text} → ${u.unknown.join(' ')}`), []);
+  assert.deepEqual(pinyinIssues(Object.values(notes).flat().filter((x) => x.example).map((x) => ({ where: x.text, text: x.example.text, py: x.example.py }))).filter((i) => i.level === 'error').map((i) => i.what), []);
+});
+
+test('каждое слово примера объяснено: в «Словах дня», в «Ещё словах» или перед фразами «В жизни»', () => {
+  const life = read('./life-words.json'), copy = structuredClone(lessons), { lost } = prepareCourse(copy, plan, { notes, life }); assert.deepEqual(lost, []);
+  assert.deepEqual(copy[0].real.words.map((w) => w.w), ['哪里', '不好意思']); assert.ok(copy[0].days[0].extra.some((w) => w.w === '来着'), 'слова собеседников показаны');
+  for (const l of copy) { for (const d of l.days) for (const w of d.extra) assert.ok(w.ru && w.py, `${d.id} ${w.w}`); for (const h of [...l.real.hear, l.real.save]) assert.ok(h.tokens.length && h.tokens.every((t) => t.ru || !/\p{Script=Han}/u.test(t.w)), `урок ${l.n}: ${h.text}`); }
+  // Контроль: без списка новых слов та самая фраза обязана всплыть как необъяснённая
+  assert.ok(prepareCourse(structuredClone(lessons), plan, { life: { ...life, words: [] } }).lost.some((x) => x.includes('不好意思')));
 });

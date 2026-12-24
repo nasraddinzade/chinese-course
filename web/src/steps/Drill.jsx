@@ -2,7 +2,7 @@ import { tr } from '../i18n.jsx';
 import { useEffect, useState } from 'react';
 import { DrillOption, drills } from '@pack/web.jsx';
 import { api } from '../api.js';
-import { Bar, Kbd, Loading, Speaker, useKeys, useLoad } from '../ui.jsx';
+import { Bar, Kbd, Loading, Speaker, useKeys, useLoad, mixed } from '../ui.jsx';
 import { play } from '../audio.js';
 
 export function DrillCard({ c, onDone }) {
@@ -11,9 +11,9 @@ export function DrillCard({ c, onDone }) {
   const next = () => res && onDone(res.ok);
   useEffect(() => { play(c.audio); }, [c]);
   useKeys({ Space: () => play(c.audio), Enter: next, ArrowRight: next, ...Object.fromEntries(c.options.map((o, i) => [`Digit${i + 1}`, () => pick(o)])) });
-  return <div className="exercise drill"><div className="say"><Speaker audio={c.audio} big rate={1} kbd={tr('пробел')} label={tr('Послушать ещё раз')} /><span>{c.prompt}</span></div>
+  return <div className="exercise drill"><div className="say"><Speaker audio={c.audio} big rate={1} kbd={tr('пробел')} label={tr('Послушать ещё раз')} /><span>{mixed(c.prompt)}</span></div>
     <div className="options across">{c.options.map((o, i) => <button key={o.value} className={res ? (o.value === c.answer ? 'right' : res.chosen === o ? 'wrong' : '') : ''} onClick={() => pick(o)}><Kbd>{i + 1}</Kbd><DrillOption o={o} /></button>)}</div>
-    <div className="verdict" aria-live="polite">{res && <><p className={res.ok ? 'good' : 'bad'}><b>{res.ok ? tr('Верно.') : tr('Нет.')}</b> {c.w && <><span className="zh s" lang="zh-CN">{c.w}</span> </>}<span className="py">{c.py}</span>{c.ru && `, ${c.ru}`}</p>{c.why && <p>{c.why}</p>}{!res.ok && res.chosen.audio && <p className="soft">{tr('Сначала прозвучало верное, потом ваш вариант. Нажимайте на варианты, чтобы сравнить ещё раз.')}</p>}<button className="main" onClick={next}>{tr('Дальше')}<Kbd>Enter</Kbd></button></>}</div></div>;
+    <div className="verdict" aria-live="polite">{res && <><p className={res.ok ? 'good' : 'bad'}><b>{res.ok ? tr('Верно.') : tr('Нет.')}</b> {c.w && <><span className="zh s" lang="zh-CN">{c.w}</span> </>}<span className="py">{c.py}</span>{c.ru && `, ${c.ru}`}</p>{c.why && <p>{mixed(c.why)}</p>}{!res.ok && res.chosen.audio && <p className="soft">{tr('Сначала прозвучало верное, потом ваш вариант. Нажимайте на варианты, чтобы сравнить ещё раз.')}</p>}<button className="main" onClick={next}>{tr('Дальше')}<Kbd>Enter</Kbd></button></>}</div></div>;
 }
 
 export function DrillRun({ url = '/drills?n=12', state = {}, save = () => {}, done, title = drills.title }) {

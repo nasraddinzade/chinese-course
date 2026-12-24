@@ -5,7 +5,7 @@ const shuffle = (a, rnd) => { const b = [...a]; for (let i = b.length - 1; i > 0
 /** Все строки упражнения с разметкой пакета: { строка: слова }. Экрану не нужно знать язык, чтобы показать чтение. */
 export function enrich(e, content) {
   const all = [e.text, e.answer, e.right, e.wrong, ...(e.items || []), ...(e.accept || []), ...(e.options || []).map((o) => o.text ?? o), ...(e.pairs || []).map((p) => p.zh), ...(e.mistakes || []).flatMap((m) => [m.right, m.wrong])];
-  const rich = {}; for (const s of all) if (typeof s === 'string' && !(s in rich)) { const t = content.annotate(s); if (t) rich[s] = t; }
+  const rich = {}; for (const s of all) if (typeof s === 'string' && !(s in rich) && !s.includes('⟦')) { const t = content.annotate(s); if (t) rich[s] = t; }
   return { ...e, rich };
 }
 
@@ -21,9 +21,9 @@ export function pointQuestions(g, others, rnd = Math.random, t = (s, v) => (v ? 
 }
 
 /** Элемент очереди → карточка для экрана. Содержимое исчезло из курса — null, такой элемент пропускаем. */
-export function buildCard(item, content, pack, rnd = Math.random) {
+export function buildCard(item, content, pack, rnd = Math.random, learned = null) {
   const base = { kind: item.kind, ref: item.ref, box: item.box, isNew: !item.last };
-  if (item.kind === 'word') { const w = content.words.get(item.ref); return w ? { ...base, mode: w.audio || item.box % 3 ? ['hear', 'say', 'read'][item.box % 3] : 'read', // сначала на слух, знаки в последнюю очередь
+  if (item.kind === 'word') { const w = content.words.get(item.ref); return w ? { ...base, mode: (item.box % 3 === 2 && learned && pack.readable && !pack.readable(w.w, learned)) ? (w.audio ? 'hear' : 'say') : w.audio || item.box % 3 ? ['hear', 'say', 'read'][item.box % 3] : 'read', // сначала на слух, знаки в последнюю очередь
       word: w } : null; }
   if (item.kind === 'line') { const l = content.lines.get(item.ref); return l ? { ...base, mode: l.audio && item.box % 2 === 0 ? 'hear' : 'say', line: l } : null; }
   if (item.kind === 'point') {
@@ -31,6 +31,7 @@ export function buildCard(item, content, pack, rnd = Math.random) {
     const q = pointQuestions(g, [...content.points.values()].filter((x) => x.id !== g.id && x.lesson <= g.lesson).slice(-6), rnd, content.t);
     return q.length ? { ...base, mode: 'question', point: { id: g.id, title: g.title, pattern: g.pattern, explain: g.explain }, question: enrich(q[(item.right_n + item.wrong_n) % q.length], content) } : null;
   }
+  if (item.kind === 'sign') { const s = content.signs?.get(item.ref); return s ? { ...base, mode: 'sign', sign: pack.signReview(content, s, item.box, rnd) } : null; }
   if (item.kind === 'drill') { const d = content.drills.get(item.ref); return d ? { ...base, mode: 'drill', drill: pack.drillCard(content, d, rnd) } : null; }
   return null;
 }

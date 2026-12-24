@@ -14,7 +14,6 @@
  "Настоящие слова из двух слогов": "İki hecadan ibarət əsl sözlər",
  "Похожие слова": "Oxşar sözlər",
  "Отличаются только тоном: купить и продать": "Yalnız tonla fərqlənirlər: almaq və satmaq",
- "Слоги начитал Chen Wang, слова Yue Tan (проект audio-cmn, CC BY-SA 4.0). Фразы читает Kokoro-82M v1.1-zh (Apache 2.0). Вас слушают SenseVoice-Small и модель WeNetSpeech, высоту голоса измеряет Praat.": "Hecaları Chen Wang, sözləri Yue Tan oxuyub (audio-cmn layihəsi, CC BY-SA 4.0). Cümlələri Kokoro-82M v1.1-zh oxuyur (Apache 2.0). Sizi SenseVoice-Small və WeNetSpeech modeli dinləyir, səsin yüksəkliyini Praat ölçür.",
  "Пишется {a}, а звучит {b}: соседние тоны меняют друг друга. Цвет показывает, как звучит.": "{a} yazılır, amma {b} səslənir: qonşu tonlar bir-birini dəyişir. Rəng necə səsləndiyini göstərir.",
  "Тоны: {list}": "Tonlar: {list}",
  "Слово скрыто": "Söz gizlidir",
@@ -54,7 +53,6 @@
  "С самого начала": "Lap əvvəldən",
  "Китайское слово на экране состоит из трёх частей:": "Ekrandakı Çin sözü üç hissədən ibarətdir:",
  "Послушать слово": "Sözü dinlə",
- "{b} внизу: так пишут китайцы. Один знак — один слог. Писать их от руки мы не учим, узнавать вы начнёте сами.": "Aşağıda {b}: çinlilər belə yazır. Bir işarə bir hecadır. Onları əllə yazmağı öyrətmirik, tanımağa isə özünüz başlayacaqsınız.",
  "Иероглиф": "heroqlif",
  "{b} сверху: тот же слог латиницей. Это подсказка, как прочитать. Китайцы набирают им текст в телефоне.": "Yuxarıda {b}: həmin heca latın hərfləri ilə. Bu, necə oxumağın ipucudur. Çinlilər telefonda mətni pinyinlə yığırlar.",
  "{b}: тон. Это главная новость для нас, о нём следующий экран.": "{b}: ton. Bizim üçün əsas yenilik budur, növbəti ekran onun haqqındadır.",
@@ -107,5 +105,13 @@
  "Запись слишком короткая: нажмите запись, скажите фразу и только потом остановите.": "Yazı çox qısadır: yazını başladın, cümləni deyin və yalnız sonra dayandırın.",
  "Почти тишина. Проверьте, тот ли микрофон выбран, и скажите громче.": "Demək olar, səs yoxdur. Düzgün mikrofonun seçildiyini yoxlayın və daha ucadan danışın.",
  "Голоса не слышно. Скажите чуть громче и ближе к микрофону.": "Səsiniz eşidilmir. Bir az ucadan və mikrofona yaxın danışın.",
- "Слишком мало голоса, чтобы разобрать. Скажите фразу целиком.": "Təhlil üçün səs çox azdır. Cümləni bütöv deyin."
+ "Слишком мало голоса, чтобы разобрать. Скажите фразу целиком.": "Təhlil üçün səs çox azdır. Cümləni bütöv deyin.",
+ "Слоги начитал Chen Wang, слова Yue Tan (проект audio-cmn, CC BY-SA 4.0). Порядок черт иероглифов: Hanzi Writer (данные Arphic Public License), состав знаков: Make Me a Hanzi (LGPL). Фразы читает Kokoro-82M v1.1-zh (Apache 2.0). Вас слушают SenseVoice-Small и модель WeNetSpeech, высоту голоса измеряет Praat.": "Hecaları Chen Wang, sözləri Yue Tan oxuyub (audio-cmn layihəsi, CC BY-SA 4.0). Heroqliflərin cizgi sırası: Hanzi Writer (məlumatlar Arphic Public License), işarələrin tərkibi: Make Me a Hanzi (LGPL). Cümlələri Kokoro-82M v1.1-zh oxuyur (Apache 2.0). Sizi SenseVoice-Small və WeNetSpeech modeli dinləyir, səsin yüksəkliyini Praat ölçür.",
+ "Все иероглифы": "Bütün heroqliflər",
+ "Как пишется знак": "İşarə necə yazılır",
+ "Поле для рисования: ведите мышью или пальцем": "Çəkmək üçün sahə: siçanla və ya barmaqla çəkin",
+ "Черты этого знака не загрузились.": "Bu işarənin cizgiləri yüklənmədi.",
+ "По пять знаков за занятие: смотрите, из чего знак сложен, обводите, узнаёте среди похожих и рисуете по памяти. Выученные знаки начинают появляться в текстах вместо пиньиня.": "Hər məşğələdə beş işarə: işarənin nədən ibarət olduğuna baxır, üstündən çəkir, oxşarlar arasında tanıyır və yaddan çəkirsiniz. Öyrəndiyiniz işarələr mətnlərdə pinyinin yerinə görünməyə başlayır.",
+ "Завтра они придут в повторении. С этого дня в текстах курса они стоят иероглифами, а остальное пиньинем.": "Sabah onlar təkrarda gələcək. Bu gündən kursun mətnlərində onlar heroqliflə, qalanı pinyinlə yazılır.",
+ "{b} внизу: так пишут китайцы. Один знак — один слог. Учить их сразу не надо: по пять знаков за занятие, с картинками и рисованием. Пока знак не выучен, в курсе стоит пиньинь.": "Aşağıda {b}: çinlilər belə yazır. Bir işarə bir hecadır. Onları birdən öyrənmək lazım deyil: hər məşğələdə beş işarə, şəkillər və çəkməklə. İşarə öyrənilməyibsə, kursda onun yerinə pinyin yazılır."
 }

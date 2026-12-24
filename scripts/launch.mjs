@@ -20,6 +20,9 @@ function newest(p) { const st = fs.statSync(p); return st.isDirectory() ? Math.m
 /** Собирать каждый раз незачем: только если интерфейс новее сборки. */
 function stale() { const out = path.join(ROOT, 'dist', 'index.html'); return !fs.existsSync(out) || ['web', 'packs', 'engine/i18n', 'package.json', 'vite.config.js'].some((p) => newest(path.join(ROOT, p)) > fs.statSync(out).mtimeMs); }
 
+/** После обновления курса могли понадобиться новые библиотеки. */
+const lacking = () => Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).dependencies).some((d) => !fs.existsSync(path.join(ROOT, 'node_modules', d)));
+
 async function main() {
   let held = null;
   for (let i = 0, said = false; ; i++) {
@@ -30,7 +33,7 @@ async function main() {
     await sleep(500);
   }
   if (await alive()) { held.close(); show(); return 0; } // первый успел подняться между проверкой и замком
-  if (!fs.existsSync(path.join(ROOT, 'node_modules'))) npm('install');
+  if (lacking()) npm('install');
   if (stale()) npm('run', 'build');
   const server = spawn(process.execPath, [path.join(ROOT, 'engine', 'server.mjs')], { cwd: ROOT, stdio: 'inherit' }), gone = new Promise((r) => server.once('exit', (c) => r(c ?? 0)));
   let code; gone.then((c) => { code = c; });

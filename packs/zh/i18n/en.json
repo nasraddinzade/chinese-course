@@ -14,7 +14,6 @@
  "Настоящие слова из двух слогов": "Real two-syllable words",
  "Похожие слова": "Similar words",
  "Отличаются только тоном: купить и продать": "Only the tone differs: buy and sell",
- "Слоги начитал Chen Wang, слова Yue Tan (проект audio-cmn, CC BY-SA 4.0). Фразы читает Kokoro-82M v1.1-zh (Apache 2.0). Вас слушают SenseVoice-Small и модель WeNetSpeech, высоту голоса измеряет Praat.": "Syllables read by Chen Wang, words by Yue Tan (audio-cmn project, CC BY-SA 4.0). Sentences read by Kokoro-82M v1.1-zh (Apache 2.0). SenseVoice-Small and a WeNetSpeech model listen to you, and Praat measures your pitch.",
  "Пишется {a}, а звучит {b}: соседние тоны меняют друг друга. Цвет показывает, как звучит.": "It's written {a} but sounds like {b}: neighbouring tones change each other. The colour shows how it sounds.",
  "Тоны: {list}": "Tones: {list}",
  "Слово скрыто": "Word hidden",
@@ -54,7 +53,6 @@
  "С самого начала": "From the very beginning",
  "Китайское слово на экране состоит из трёх частей:": "A Chinese word on the screen has three parts:",
  "Послушать слово": "Listen to the word",
- "{b} внизу: так пишут китайцы. Один знак — один слог. Писать их от руки мы не учим, узнавать вы начнёте сами.": "{b} at the bottom: this is what Chinese people write. One character is one syllable. We don't teach handwriting; you'll start recognising them on your own.",
  "Иероглиф": "The character",
  "{b} сверху: тот же слог латиницей. Это подсказка, как прочитать. Китайцы набирают им текст в телефоне.": "{b} on top: the same syllable in Latin letters. It's a hint for how to read it. Chinese people use it to type on their phones.",
  "{b}: тон. Это главная новость для нас, о нём следующий экран.": "{b}: the tone. That's the big new thing for us, and the next screen is about it.",
@@ -107,5 +105,13 @@
  "Запись слишком короткая: нажмите запись, скажите фразу и только потом остановите.": "The recording is too short: start recording, say the sentence, and only then stop.",
  "Почти тишина. Проверьте, тот ли микрофон выбран, и скажите громче.": "Almost silence. Check that the right microphone is selected and speak louder.",
  "Голоса не слышно. Скажите чуть громче и ближе к микрофону.": "Can't hear a voice. Speak a little louder and closer to the microphone.",
- "Слишком мало голоса, чтобы разобрать. Скажите фразу целиком.": "Too little voice to analyse. Say the whole sentence."
+ "Слишком мало голоса, чтобы разобрать. Скажите фразу целиком.": "Too little voice to analyse. Say the whole sentence.",
+ "Слоги начитал Chen Wang, слова Yue Tan (проект audio-cmn, CC BY-SA 4.0). Порядок черт иероглифов: Hanzi Writer (данные Arphic Public License), состав знаков: Make Me a Hanzi (LGPL). Фразы читает Kokoro-82M v1.1-zh (Apache 2.0). Вас слушают SenseVoice-Small и модель WeNetSpeech, высоту голоса измеряет Praat.": "Syllables read by Chen Wang, words by Yue Tan (audio-cmn project, CC BY-SA 4.0). Stroke order: Hanzi Writer (data under the Arphic Public License); character composition: Make Me a Hanzi (LGPL). Sentences read by Kokoro-82M v1.1-zh (Apache 2.0). SenseVoice-Small and a WeNetSpeech model listen to you, and Praat measures your pitch.",
+ "Все иероглифы": "All characters",
+ "Как пишется знак": "How the character is written",
+ "Поле для рисования: ведите мышью или пальцем": "Drawing area: use the mouse or a finger",
+ "Черты этого знака не загрузились.": "The strokes of this character did not load.",
+ "По пять знаков за занятие: смотрите, из чего знак сложен, обводите, узнаёте среди похожих и рисуете по памяти. Выученные знаки начинают появляться в текстах вместо пиньиня.": "Five characters per session: see what each one is made of, trace it, spot it among lookalikes and draw it from memory. Characters you have learned start to appear in the texts instead of pinyin.",
+ "Завтра они придут в повторении. С этого дня в текстах курса они стоят иероглифами, а остальное пиньинем.": "Tomorrow they will come up in review. From today the course texts show them as characters and everything else in pinyin.",
+ "{b} внизу: так пишут китайцы. Один знак — один слог. Учить их сразу не надо: по пять знаков за занятие, с картинками и рисованием. Пока знак не выучен, в курсе стоит пиньинь.": "{b} at the bottom: this is what Chinese people write. One character is one syllable. No need to learn them all at once: five per session, with pictures and drawing. Until you have learned a character, the course shows pinyin."
 }

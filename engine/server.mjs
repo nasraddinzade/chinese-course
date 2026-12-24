@@ -15,7 +15,7 @@ import { buildCard, dictation, enrich, shadowLines } from './cards.mjs';
 import { resetStore } from './reset.mjs';
 import { createAnalyzer } from './analyzer.mjs';
 
-const KINDS = ['word', 'line', 'point', 'drill'];
+const KINDS = ['word', 'line', 'point', 'drill', 'sign'];
 
 export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.join(AUDIO_DIR, pack.id), voiceDir = path.join(VOICE_DIR, pack.id), port = PORT, analyzer } = {}) {
   const db = openDb(dbPath), review = reviewStore(db, pack.id), game = gameStore(db);
@@ -39,16 +39,17 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   const bad = (reply, error, code = 400) => reply.code(code).send({ error: t(error) });
 
   const richPoint = (g) => enrich({ ...g, exercise: g.exercise && enrich(g.exercise, content()) }, content());
+  const learnedSigns = () => new Set(review.all().filter((i) => i.kind === 'sign').map((i) => i.ref));
   const progress = () => {
     const items = review.all(), days = session.allDays(), of = (k) => items.filter((i) => i.kind === k), done = [...days.values()].filter((d) => d.done).length, today = dayOf();
     const learned = (k) => of(k).filter((i) => i.box >= LEARNED_BOX).length;
     return { game: game.summary(), days: { done, ready: content().days.size, total: content().course.length * 2 }, lessons: { done: content().course.filter((l) => l.ready && l.days.every((d) => days.get(d.id)?.done)).length, total: content().course.length },
-      words: { met: of('word').length, learned: learned('word') }, points: { met: of('point').length, learned: learned('point'), total: content().allPoints.length }, lines: { met: of('line').length, learned: learned('line') },
+      words: { met: of('word').length, learned: learned('word') }, points: { met: of('point').length, learned: learned('point'), total: content().allPoints.length }, signs: { met: of('sign').length, learned: learned('sign'), total: content().signs?.size || 0 }, lines: { met: of('line').length, learned: learned('line') },
       due: review.dueCount(today), ahead: Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i); return { day: d, n: items.filter((x) => (i ? x.due === d : x.due <= d)).length }; }),
       accuracy: db.prepare("SELECT kind, COUNT(*) AS n, SUM(ok) AS ok FROM answers WHERE pack = ? AND day >= ? GROUP BY kind").all(pack.id, addDays(today, -13)) };
   };
 
-  app.get('/api/state', async () => ({ pack: { id: pack.id, title: t(pack.title), speech: pack.speech }, settings: getSettings(db), game: game.summary(), due: review.dueCount(dayOf()), session: session.current() || null, plan: session.plan(), finishedToday: session.finishedToday(), voice: voice.status() }));
+  app.get('/api/state', async () => ({ pack: { id: pack.id, title: t(pack.title), speech: pack.speech }, settings: getSettings(db), game: game.summary(), due: review.dueCount(dayOf()), session: session.current() || null, plan: session.plan(), finishedToday: session.finishedToday(), voice: voice.status(), signs: content().signs?.size ? { known: [...learnedSigns()].map((id) => content().signs.get(id)?.c).filter(Boolean), total: content().signs.size } : null }));
   app.get('/api/course', async () => { const st = session.allDays(); return content().course.map((l) => ({ ...l, days: l.days.map((d) => ({ ...d, steps: st.get(d.id)?.steps || {}, done: st.get(d.id)?.done || null })) })); });
   app.get('/api/day/:id', async (req, reply) => { const d = content().days.get(req.params.id); if (!d) return bad(reply, 'Этот урок ещё не готов', 404); return { ...d, grammar: d.grammar.map(richPoint), exercises: d.exercises.map((e) => enrich(e, content())), steps: DAY_STEPS, progress: session.dayState(d.id), shadow: shadowLines(d).map((l) => l.id), dictation: dictation(d, content()) }; });
   app.post('/api/day/:id/step', async (req, reply) => session.completeStep(req.params.id, req.body?.kind) || bad(reply, 'Нет такого шага', 404));
@@ -60,18 +61,23 @@ export async function createServer({ pack, dbPath = DB_PATH, audioDir = path.joi
   app.post('/api/session/:id', async (req, reply) => session.save(Number(req.params.id), req.body || {}) || bad(reply, 'Занятие не найдено или уже закончено', 404));
   app.post('/api/session/:id/finish', async (req, reply) => { const s = session.finish(Number(req.params.id)); return s ? { ...s, progress: progress() } : bad(reply, 'Занятие не найдено', 404); });
 
-  app.get('/api/review', async () => { const q = review.queue(dayOf(), getSettings(db).reviewCap); return { moved: q.moved, cards: q.items.map((i) => buildCard(i, content(), pack)).filter(Boolean) }; });
+  app.get('/api/review', async () => { const q = review.queue(dayOf(), getSettings(db).reviewCap); return { moved: q.moved, cards: q.items.map((i) => buildCard(i, content(), pack, Math.random, learnedSigns())).filter(Boolean) }; });
   app.post('/api/answer', async (req, reply) => {
     const { kind, ref, ok, data } = req.body || {}; if (!KINDS.includes(kind) || typeof ref !== 'string' || typeof ok !== 'boolean') return bad(reply, 'Неверный ответ');
     if (kind === 'drill' && !ok && content().drills.has(ref)) review.add([{ kind, ref }], dayOf()); // ошибка в тоне сама приходит завтра
     const before = review.get(kind, ref), item = review.answer(kind, ref, ok, dayOf(), data); if (ok && !(before && before.last === dayOf())) game.add('answer', 1, { kind });
     return { item };
   });
-  app.post('/api/items', async (req, reply) => { const { kind, ref } = req.body || {}, map = { word: content().words, line: content().lines, point: content().points, drill: content().drills }[kind]; if (!map?.has(ref)) return bad(reply, 'Нет такого элемента', 404); return { added: review.add([{ kind, ref, lesson: map.get(ref).lesson }], dayOf()) }; });
+  app.post('/api/items', async (req, reply) => { const { kind, ref } = req.body || {}, map = { word: content().words, line: content().lines, point: content().points, drill: content().drills, sign: content().signs }[kind]; if (!map?.has(ref)) return bad(reply, 'Нет такого элемента', 404); return { added: review.add([{ kind, ref, lesson: map.get(ref).lesson }], dayOf()) }; });
   app.get('/api/items/:kind/:ref', async (req) => ({ saved: !!review.get(req.params.kind, req.params.ref) }));
   app.delete('/api/items/:kind/:ref', async (req) => ({ removed: review.remove(req.params.kind, req.params.ref) }));
   app.get('/api/progress', async () => progress());
   app.get('/api/drills', async (req) => { const weak = review.all().filter((i) => i.kind === 'drill' && i.box < 3).map((i) => i.ref), last = session.lastDay() || session.nextDay(); return pack.drills(content(), { n: Math.min(40, Number(req.query.n) || 12), set: req.query.set || null, lesson: last ? content().days.get(last).lesson : 1, weak }); });
+  // ---- Знаки письма: только если их даёт пакет ----
+  app.get('/api/signs', async () => { const items = new Map(review.all().filter((i) => i.kind === 'sign').map((i) => [i.ref, i.box])); return [...(content().signs?.values() || [])].map((s) => ({ ...s, box: items.has(s.id) ? items.get(s.id) : null })); });
+  app.get('/api/signs/next', async (req) => pack.signLesson?.(content(), learnedSigns(), { n: Math.min(10, Number(req.query.n) || 5) }) || { batch: [], questions: [] });
+  app.post('/api/signs/learned', async (req) => ({ added: session.learnSigns(req.body?.learned) }));
+  app.get('/api/strokes/:c', async (req, reply) => pack.strokes?.(req.params.c) || bad(reply, 'Не найдено', 404));
   app.get('/api/intro', async (req, reply) => pack.intro?.(content()) || bad(reply, 'Вводной части нет', 404));
   app.post('/api/typed', async (req, reply) => { const l = content().lines.get(req.body?.ref); return l ? pack.checkTyped(l, String(req.body.text ?? '').slice(0, 300)) : bad(reply, 'Нет такой фразы', 404); });
   app.get('/api/settings', async () => getSettings(db));

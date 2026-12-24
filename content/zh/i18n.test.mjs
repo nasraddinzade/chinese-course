@@ -17,7 +17,7 @@ for (const lang of ['az', 'en']) {
   });
   test(`${lang}: переводы прошли проверку, лишних и устаревших нет`, () => {
     const plan = read('./curriculum.json'), check = (name, o) => { const d = read(`./i18n/${lang}/${name}.json`), used = new Set(), bad = []; walk(o, (x) => { used.add(x.key); const t = d[x.key]; if (t) checkTranslation(x.ru, t, lang, x.field).forEach((b) => bad.push(`${name}: ${x.ru} → ${t} (${b})`)); }); assert.deepEqual(bad, []); assert.deepEqual(Object.keys(d).filter((k) => !used.has(k)), [], `${name}: устаревшие строки`); };
-    check('plan', planView(plan)); check('tones', read('./tones.json').minimal); for (const f of fs.readdirSync(new URL('./lessons/', import.meta.url))) check(f.replace('.json', ''), read(`./lessons/${f}`));
+    check('plan', planView(plan)); check('tones', read('./tones.json').minimal); check('notes', read('./line-notes.json')); check('signs', read('./signs.json').signs); check('life-words', read('./life-words.json').words); for (const f of fs.readdirSync(new URL('./lessons/', import.meta.url))) check(f.replace('.json', ''), read(`./lessons/${f}`));
   });
   test(`${lang}: упражнения решаемы, id и китайский текст те же`, () => {
     for (const [id, d] of c.days) { const r = ru.days.get(id); for (const e of [...d.exercises, ...d.grammar.map((g) => g.exercise)]) assert.deepEqual(checkExercise(e), [], `${id} ${e.id || ''} ${JSON.stringify(e.options || e.pairs)}`);

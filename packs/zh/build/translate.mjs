@@ -17,14 +17,14 @@ ${L.style}
 ПРАВИЛА:
 1. Переводи смысл, а не слова. Если дан китайский текст (zh), сверяйся с ним: перевод должен соответствовать китайскому, русский показывает нужный тон.
 2. Короткие значения слов переводи коротко, с тем же числом вариантов. Пояснения в скобках тоже переводи.
-3. Поля why, explain, item, prompt: объяснение должно быть верным для ученика, чей родной язык ${L.name}. Сравнения с русским («по-русски говорим…») замени на верное сравнение с его языком или просто объясни правило без сравнения. Русский язык в why и explain не упоминай. Не утверждай о языке ученика того, что неверно.
+3. Поля why, explain, note, literal, item, prompt: объяснение должно быть верным для ученика, чей родной язык ${L.name}. Сравнения с русским («по-русски говорим…») замени на верное сравнение с его языком или просто объясни правило без сравнения. Русский язык в why и explain не упоминай. Не утверждай о языке ученика того, что неверно.
 4. Иероглифы, пиньинь, цифры, ___, APP, QR и знаки «→ / +» перенеси без изменений: каждый иероглиф исходника должен быть в переводе столько же раз. Ни одной русской буквы.
-5. Одинаковые русские строки переводи одинаково. Разные варианты ответа должны остаться разными.`;
+5. literal — дословный пересказ китайской фразы словами языка ученика в китайском порядке, пусть и коряво. Одинаковые русские строки переводи одинаково. Разные варианты ответа должны остаться разными.`;
 const LESSONS = fs.readdirSync(`${DIR}/lessons`).filter((f) => f.endsWith('.json')).sort();
 /** Все строки по файлам словарей. План идёт первым: его названия общие с уроками. */
 export function sources() {
   const out = new Map(), seen = new Set(), add = (name, o) => { const m = new Map(); walk(o, (x) => { if (!seen.has(x.key) && !m.has(x.key)) m.set(x.key, { key: x.key, ru: x.ru, zh: x.zh, field: x.field }); }); out.set(name, m); if (name === 'plan') for (const k of m.keys()) seen.add(k); };
-  add('plan', planView(read(`${DIR}/curriculum.json`))); add('tones', read(`${DIR}/tones.json`).minimal); for (const f of LESSONS) add(f.replace('.json', ''), read(`${DIR}/lessons/${f}`)); return out;
+  add('plan', planView(read(`${DIR}/curriculum.json`))); add('tones', read(`${DIR}/tones.json`).minimal); add('notes', read(`${DIR}/line-notes.json`, {})); add('signs', read(`${DIR}/signs.json`, { signs: [] }).signs); add('life-words', read(`${DIR}/life-words.json`).words); for (const f of LESSONS) add(f.replace('.json', ''), read(`${DIR}/lessons/${f}`)); return out;
 }
 const ask = async (system, user) => { const r = await askClaude({ system, user, model: 'opus' }); try { return parseJson(r.text).json; } catch (e) { throw new ClaudeError('json', e.message); } };
 const show = (x, i) => JSON.stringify({ i, field: x.field, ...(x.zh ? { zh: x.zh } : {}), ru: x.ru });

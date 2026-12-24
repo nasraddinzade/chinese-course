@@ -1,7 +1,7 @@
 // Общие детали интерфейса: горячие клавиши, кнопка звука, карточка слова, показ текста по настройкам.
 import { tr } from './i18n.jsx';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Script, soundNote, toggles } from '@pack/web.jsx';
+import { Script, mixed, plainText, soundNote, toggles } from '@pack/web.jsx';
 import { api } from './api.js';
 import { play, stop } from './audio.js';
 
@@ -44,7 +44,11 @@ export function Speaker({ audio, label = tr('Прослушать'), big, rate, 
 /** Фраза с учётом переключателей. Клик по слову открывает карточку. */
 export function Phrase({ x, size = 'm', marks, show, plain, blank }) {
   const { settings, openWord } = useApp();
-  return <Script text={x.text} tokens={x.tokens} size={size} marks={marks} blank={blank} show={{ ...settings.show, ...show }} onWord={plain ? null : (t) => openWord(t, x)} />;
+  // Знаки по умолчанию показываем только выученные; force — там, где знак и есть предмет разговора
+  const script = show?.script === false ? false : show?.force || settings.show.glyphs ? true : 'known';
+  // Варианты ответа (script: true) обязаны читаться, даже если пиньинь выключен
+  const reading = show?.reading ?? (settings.show.reading || (show?.script === true && script !== true));
+  return <Script text={x.text} tokens={x.tokens} size={size} marks={marks} blank={blank} show={{ ...settings.show, ...show, script, reading }} onWord={plain ? null : (t) => openWord(t, x)} />;
 }
 
 export function Toggles({ only }) {
@@ -72,12 +76,12 @@ export function WordCard({ token, from, close }) {
   return <div className="veil" onClick={close}><div className="sheet" role="dialog" aria-modal="true" aria-label={tr('Слово {w}', { w: token.w })} tabIndex={-1} ref={ref} onClick={(e) => e.stopPropagation()}>
     <button className="x" onClick={close} aria-label={tr('Закрыть')}>×</button>
     <div className="wordhead"><Script text={w.text || w.w} tokens={[{ ...(w.tokens?.[0] || token), ...(w.tokens?.length > 1 ? { py: w.py } : {}) }]} size="xl" show={{ script: true, reading: true, colors: true }} />{w.audio && <Speaker audio={w.audio} big rate={1} label={tr('Прослушать слово')} />}</div>
-    <p className="mean">{w.ru}</p>{token.ru && w.ru !== token.ru && <p className="soft">{tr('Здесь: {s}', { s: token.ru })}</p>}
+    <p className="mean">{mixed(w.ru)}</p>{token.ru && w.ru !== token.ru && <p className="soft">{tr('Здесь: {s}', { s: token.ru })}</p>}
     {token.say && <p className="soft">{soundNote([token])}</p>}
     <p className="tags">{[w.pos, w.level].filter(Boolean).map((t) => <span key={t}>{t}</span>)}</p>
-    {(w.example || from) && <div className="ex"><Phrase x={w.example || from} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={(w.example || from).audio} /><p className="soft">{(w.example || from).ru}</p></div>}
+    {(w.example || from) && <div className="ex"><Phrase x={w.example || from} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={(w.example || from).audio} /><p className="soft">{mixed((w.example || from).ru)}</p></div>}
     {error && <p className="soft">{tr('Подробностей об этом слове пока нет.')}</p>}
     {data && <AddButton kind="word" id={data.id} />}
   </div></div>;
 }
-export { stop, play };
+export { stop, play, mixed, plainText };

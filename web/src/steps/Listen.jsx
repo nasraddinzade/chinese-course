@@ -2,7 +2,7 @@ import { tr } from '../i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { typing } from '@pack/web.jsx';
 import { api } from '../api.js';
-import { Bar, Kbd, Msg, Phrase, Speaker, Toggles, useApp, useKeys } from '../ui.jsx';
+import { Bar, Kbd, Msg, Phrase, Speaker, Toggles, useApp, useKeys, mixed } from '../ui.jsx';
 import { play } from '../audio.js';
 import { Lines, Pulse, useScene } from './Dialogue.jsx';
 
@@ -25,9 +25,9 @@ export function Dictation({ q, onDone }) {
   useKeys({ typing: ['Enter', 'ArrowUp'], Space: again, ArrowUp: again, Enter: () => (res ? onDone(res.ok) : q.mode === 'type' && check()), ...(q.mode === 'type' ? {} : Object.fromEntries(q.options.map((o, i) => [`Digit${i + 1}`, () => pick(o)]))) });
   return <div className="exercise"><div className="say"><Speaker audio={q.audio} big kbd={q.mode === 'type' ? '↑' : tr('пробел')} label={tr('Послушать ещё раз')} /><span>{q.mode === 'meaning' ? tr('Что это значит?') : q.mode === 'script' ? tr('Какую фразу вы услышали?') : typing.label}</span></div>
     {q.mode === 'type' ? <><input ref={input} className="typed" value={text} disabled={!!res} onChange={(e) => { setText(e.target.value); setWarn(''); }} placeholder={typing.placeholder} aria-label={typing.label} autoComplete="off" autoCapitalize="off" spellCheck="false" /><p className="soft">{typing.hint}</p>{!res && <div className="row"><button className="main" onClick={check}>{tr('Проверить')}<Kbd>Enter</Kbd></button><button onClick={() => setRes({ ok: false, parts: [] })}>{tr('Не расслышал')}</button></div>}</>
-      : <div className="options">{q.options.map((o, i) => <button key={o.id} disabled={!!res} className={res ? (o.id === q.id ? 'right' : res.chosen === o.id ? 'wrong' : '') : ''} onClick={() => pick(o)}><Kbd>{i + 1}</Kbd>{q.mode === 'meaning' ? <span>{o.ru}</span> : <Phrase x={o} plain show={{ script: true }} />}</button>)}</div>}
+      : <div className="options">{q.options.map((o, i) => <button key={o.id} disabled={!!res} className={res ? (o.id === q.id ? 'right' : res.chosen === o.id ? 'wrong' : '') : ''} onClick={() => pick(o)}><Kbd>{i + 1}</Kbd>{q.mode === 'meaning' ? <span>{mixed(o.ru)}</span> : <Phrase x={o} plain show={{ script: true }} />}</button>)}</div>}
     {warn && <Msg kind="warn">{warn}</Msg>}
     <div className="verdict" aria-live="polite">{res && <><p className={res.ok ? 'good' : 'bad'}><b>{res.ok ? tr('Верно.') : tr('Не совсем.')}</b>{res.unreadable && ` ${tr('Такого написания не бывает: проверьте буквы.')}`}{res.ok && res.tones != null && res.tones < res.parts.length && ` ${tr('Верных тонов: {n} из {all}.', { n: res.tones, all: res.parts.length })}`}</p>
       {res.parts?.length > 0 && <p className="parts">{res.parts.map((p, i) => <span key={i} className={`py ${p.ok ? 'good' : 'bad'}`}>{p.want}{!p.ok && <small>{p.got || tr('пропущен')}</small>}</span>)}</p>}
-      <p><Phrase x={q.line} show={{ script: true, reading: true }} /></p><p className="soft">{q.line.ru}</p><button className="main" onClick={() => onDone(res.ok)}>{tr('Дальше')}<Kbd>Enter</Kbd></button></>}</div></div>;
+      <p><Phrase x={q.line} show={{ script: true, reading: true }} /></p><p className="soft">{mixed(q.line.ru)}</p><button className="main" onClick={() => onDone(res.ok)}>{tr('Дальше')}<Kbd>Enter</Kbd></button></>}</div></div>;
 }

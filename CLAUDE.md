@@ -18,7 +18,7 @@ If the user just cloned this repo and asks to install, run or set it up, do all 
    It installs packages, downloads the models with checksum verification, makes the voice say a phrase and checks that the recogniser hears it, builds the UI, puts a shortcut on the desktop (Windows) and then voices all lessons.
 4. **Voicing is the slow part:** 30–60 minutes for ten lessons, on the CPU. Lessons go first, in order: the first dialogue has sound about 2 minutes in, the whole of lesson 1 in about 5. As soon as the step "Озвучка уроков" starts, launch the app (next step) and tell the user they can begin; new audio appears without a restart, just refresh the page.
 5. **Launch:** desktop shortcut, or `scripts\start.cmd` (Windows), or `node scripts/launch.mjs`. It opens http://127.0.0.1:5185. Run it so that it outlives your turn, or ask the user to click the shortcut.
-6. **Verify, don't assume:** `node scripts/setup.mjs --check` shows what is ready and how many sounds exist (about 1680 when complete). `curl http://127.0.0.1:5185/api/state` must answer. Then report to the user what works.
+6. **Verify, don't assume:** `node scripts/setup.mjs --check` shows what is ready and how many sounds exist (about 1910 when complete). `curl http://127.0.0.1:5185/api/state` must answer. Then report to the user what works.
 
 If something breaks, fix the cause and run the same command again: finished steps are skipped, downloads resume, existing audio is kept.
 
@@ -49,6 +49,8 @@ Claude Code login is only needed to write NEW lessons or translations (`claude -
 - `engine/` and `web/` know nothing about Chinese; everything language-specific is in `packs/zh` and `content/zh`. The boundary is described in `docs/language-pack.md`.
 - Any interface text goes through `tr()` and must exist in `engine/i18n/*.json` or `packs/zh/i18n/*.json` for `az` and `en`; a test enforces it.
 - Lesson files are generated. Manual corrections go to `content/zh/lessons-fixes.json`, translation corrections directly to `content/zh/i18n/<lang>/*.json`.
+- Explanations never show an unreadable character. At load time `markReadings` (`packs/zh/content.mjs`) turns Chinese inside explanations into `⟦word|reading⟧`, and the UI prints it with `mixed()` as pinyin, or as a character once the learner has learned it. New text fields must be printed through `mixed()`; `content/zh/signs.test.mjs` checks the data.
+- Characters are taught separately, five per session (`content/zh/signs.json`, order and generation in `packs/zh/build/signs.mjs`, manual corrections in `content/zh/signs-fixes.json`). "Why it is said this way" notes live in `content/zh/line-notes.json` (`packs/zh/build/notes.mjs`), extra words in `content/zh/life-words.json`.
 - Never ask the learner about something that has not been explained yet. `packs/zh/build/seen.mjs` walks the course in the learner's order and fails the tests if a task uses a word not yet shown on screen (the "В жизни" section comes after the exercises).
 - Test with a separate database so real progress stays intact: `COURSE_DB=<temp file> PORT=5187 node engine/server.mjs`. Add `?mic=ref` to the page address to feed the reference recording instead of a microphone.
 - Never commit models, audio, voice recordings, SQLite files or personal data.

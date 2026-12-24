@@ -8,7 +8,7 @@ import { Recorder } from '@ui/Recorder.jsx';
 import { play, playAll } from '@ui/audio.js';
 import { api } from '@ui/api.js';
 
-const SHOW = { script: true, reading: true, colors: true };
+const SHOW = { script: 'known', reading: true, colors: true };
 const Word = ({ x, size = 'l' }) => <span className="iword"><Script text={x.text || x.w} tokens={x.tokens} size={size} show={SHOW} /><Speaker audio={x.audio} rate={1} label={tr('Послушать: {w}', { w: x.ru || x.py })} />{x.ru && <span className="soft">{x.ru}</span>}</span>;
 
 /** Четыре тона карточками. Нужны и в объяснении, и как подсказка в тренировке. */
@@ -18,8 +18,8 @@ export function ToneCards({ tones, keys }) {
 
 const What = ({ d }) => <><h2>{tr('С самого начала')}</h2>
   <p>{tr('Китайское слово на экране состоит из трёх частей:')}</p>
-  <div className="center"><Script text={d.word.text} tokens={d.word.tokens} size="xl" show={{ ...SHOW, colors: false }} /> <Speaker audio={d.word.audio} big rate={1} kbd={tr('пробел')} label={tr('Послушать слово')} /></div>
-  <ul className="plain"><li>{trx('{b} внизу: так пишут китайцы. Один знак — один слог. Писать их от руки мы не учим, узнавать вы начнёте сами.', { b: <b>{tr('Иероглиф')}</b> })}</li><li>{trx('{b} сверху: тот же слог латиницей. Это подсказка, как прочитать. Китайцы набирают им текст в телефоне.', { b: <b>{tr('Пиньинь')}</b> })}</li><li>{trx('{b}: тон. Это главная новость для нас, о нём следующий экран.', { b: <b>{tr('Значок над буквой')}</b> })}</li></ul>
+  <div className="center"><Script text={d.word.text} tokens={d.word.tokens} size="xl" show={{ script: true, reading: true }} /> <Speaker audio={d.word.audio} big rate={1} kbd={tr('пробел')} label={tr('Послушать слово')} /></div>
+  <ul className="plain"><li>{trx('{b} внизу: так пишут китайцы. Один знак — один слог. Учить их сразу не надо: по пять знаков за занятие, с картинками и рисованием. Пока знак не выучен, в курсе стоит пиньинь.', { b: <b>{tr('Иероглиф')}</b> })}</li><li>{trx('{b} сверху: тот же слог латиницей. Это подсказка, как прочитать. Китайцы набирают им текст в телефоне.', { b: <b>{tr('Пиньинь')}</b> })}</li><li>{trx('{b}: тон. Это главная новость для нас, о нём следующий экран.', { b: <b>{tr('Значок над буквой')}</b> })}</li></ul>
   <p>{tr('Это слово значит «{w}». Нажмите на динамик и послушайте.', { w: d.word.ru })}</p></>;
 
 const Tones = ({ d }) => <><h2>{tr('Тон — это мелодия слога')}</h2>

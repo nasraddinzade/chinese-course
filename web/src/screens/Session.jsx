@@ -3,10 +3,11 @@ import { tr } from '../i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { stop } from '../audio.js';
-import { Kbd, Loading, Msg, plural, useApp, useKeys, useLoad } from '../ui.jsx';
+import { Kbd, Loading, Msg, plural, useApp, useKeys, useLoad, mixed } from '../ui.jsx';
 import Review from '../steps/Review.jsx';
 import Drill from '../steps/Drill.jsx';
 import Intro from '../steps/Intro.jsx';
+import Signs from '../steps/Signs.jsx';
 import { DayStep, STEP } from './Lesson.jsx';
 
 export default function Session() {
@@ -24,12 +25,12 @@ export default function Session() {
   return <>
     <nav className="rail" aria-label={tr('Ход занятия')}>{s.steps.map((x, i) => <button key={x.id} className={i < s.at ? 'done' : i === s.at ? 'now' : ''} style={{ flexGrow: x.minutes }} disabled={i > s.at && !s.results[x.id]?.done} aria-current={i === s.at ? 'step' : undefined} onClick={() => send({ at: i }).then(setS, (e) => setErr(e.message))}><i /><span>{STEP[x.kind]}</span></button>)}<a className="quit" href="#/">{tr('Прервать')}</a></nav>
     {err && <Msg>{err}</Msg>}
-    {step.kind === 'summary' ? <Summary s={s} /> : step.kind === 'review' ? <Review key={step.id} {...props} /> : step.kind === 'intro' ? <Intro key={step.id} {...props} /> : step.kind === 'drill' ? <Drill key={step.id} {...props} /> : <InDay key={step.id} step={step} props={props} />}
+    {step.kind === 'summary' ? <Summary s={s} /> : step.kind === 'review' ? <Review key={step.id} {...props} /> : step.kind === 'intro' ? <Intro key={step.id} {...props} /> : step.kind === 'signs' ? <Signs key={step.id} {...props} /> : step.kind === 'drill' ? <Drill key={step.id} {...props} /> : <InDay key={step.id} step={step} props={props} />}
   </>;
 }
 function InDay({ step, props }) {
   const { data: day, error } = useLoad(`/day/${step.day}`), Step = DayStep[step.kind];
-  return day ? <><p className="crumbs">{day.lessonTitle}. {tr('День {n}', { n: step.day.split('.')[1] })}</p><Step day={day} {...props} /></> : <Loading error={error} />;
+  return day ? <><p className="crumbs">{mixed(day.lessonTitle)}. {tr('День {n}', { n: step.day.split('.')[1] })}</p><Step day={day} {...props} /></> : <Loading error={error} />;
 }
 
 function Summary({ s }) {
@@ -37,7 +38,7 @@ function Summary({ s }) {
   const fin = () => api(`/session/${s.id}/finish`, { method: 'POST' }).then(setR, (e) => setErr(e.message)); useEffect(() => { fin(); }, []);
   useKeys({ Enter: () => r && go('/') });
   if (!r) return err ? <><Msg>{err}</Msg><button onClick={fin}>{tr('Попробовать снова')}</button></> : <Loading />;
-  const p = r.progress, rows = [[tr('Повторение'), sum('review'), (x) => tr('вспомнили {n} из {all}', { n: x.ok || 0, all: (x.ok || 0) + (x.bad || 0) })], [tr('Тоны'), sum('drill'), (x) => tr('{n} из {all}', { n: x.right || 0, all: x.total || 0 })], [tr('Упражнения'), sum('exercises'), (x) => tr('{n} из {all} с первого раза', { n: x.right || 0, all: x.total || 0 })], [tr('Вслух'), sum('shadow'), (x) => tr('поняли фраз: {n} из {all}', { n: x.good || 0, all: x.total || 0 })], [tr('Диктант'), sum('listen'), (x) => tr('{n} из {all}', { n: x.right || 0, all: x.total || 0 })]].filter(([, x]) => x?.done && (x.total ?? 1) > 0);
+  const p = r.progress, rows = [[tr('Повторение'), sum('review'), (x) => tr('вспомнили {n} из {all}', { n: x.ok || 0, all: (x.ok || 0) + (x.bad || 0) })], [tr('Тоны'), sum('drill'), (x) => tr('{n} из {all}', { n: x.right || 0, all: x.total || 0 })], [STEP.signs, sum('signs'), (x) => tr('{n} из {all} с первого раза', { n: x.right || 0, all: x.total || 0 })], [tr('Упражнения'), sum('exercises'), (x) => tr('{n} из {all} с первого раза', { n: x.right || 0, all: x.total || 0 })], [tr('Вслух'), sum('shadow'), (x) => tr('поняли фраз: {n} из {all}', { n: x.good || 0, all: x.total || 0 })], [tr('Диктант'), sum('listen'), (x) => tr('{n} из {all}', { n: x.right || 0, all: x.total || 0 })]].filter(([, x]) => x?.done && (x.total ?? 1) > 0);
   return <section className="today"><h1>{tr('Занятие пройдено')}</h1><p className="lead">{tr('Время: {m}. Подряд: {d}. Опыт за сегодня: +{xp}.', { m: plural(Math.max(1, Math.round(r.seconds / 60)), 'минута', 'минуты', 'минут'), d: plural(p.game.streak.days, 'день', 'дня', 'дней'), xp: p.game.today })}</p>
     <table className="wordlist"><tbody>{rows.map(([n, x, f]) => <tr key={n}><td>{n}</td><td>{f(x)}</td></tr>)}<tr><td>{tr('Слов в работе')}</td><td>{p.words.met}</td></tr><tr><td>{tr('Завтра повторить')}</td><td>{plural(p.ahead[1].n, 'карточка', 'карточки', 'карточек')}</td></tr></tbody></table>
     <button className="main start" onClick={() => go('/')}>{tr('Закончить')}<Kbd>Enter</Kbd></button></section>;

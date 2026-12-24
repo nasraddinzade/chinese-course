@@ -1,4 +1,5 @@
 // Китайский пакет, серверная часть. Что обязан уметь пакет, описано в docs/language-pack.md.
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadContent, audioKey, WORD_VOICE, SYLLABLE_VOICE } from './content.mjs';
@@ -59,6 +60,25 @@ export default {
     }
     return src;
   },
+  /** Черты знака для показа и рисования: из пакета hanzi-writer-data. */
+  strokes(c) { const f = path.join(HERE, '../../node_modules/hanzi-writer-data', `${c}.json`); return /^\p{Script=Han}$/u.test(c) && fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; },
+  /** Следующие n невыученных знаков по порядку курса и вопросы к ним. */
+  signLesson(content, learned, { n = 5, rnd = Math.random } = {}) {
+    const all = [...content.signs.values()], batch = all.filter((s) => !learned.has(s.id)).slice(0, n); if (!batch.length) return { batch: [], questions: [] };
+    const ask = (mode) => shuffle(batch, rnd).map((s) => this.signCard(content, s, mode, { rnd, pool: [...batch, ...all.filter((x) => learned.has(x.id))] }));
+    return { batch, questions: [...ask('look'), ...ask('hear'), ...ask('find').filter((q) => q.line)] };
+  },
+  /** Вопрос о знаке: look — что значит, hear — какой знак звучит (среди похожих), find — найти в настоящей фразе, draw — нарисовать по памяти. */
+  signCard(content, s, mode, { rnd = Math.random, pool = [...content.signs.values()] } = {}) {
+    const others = shuffle(pool.filter((x) => x.c !== s.c && x.ru !== s.ru && x.py !== s.py), rnd), spare = shuffle([...content.signs.values()].filter((x) => x.c !== s.c && x.ru !== s.ru && x.py !== s.py && !others.includes(x)), rnd), card = { ref: s.id, mode, sign: s };
+    if (mode === 'look') return { ...card, options: shuffle([s, ...[...others, ...spare].slice(0, 3)], rnd).map((x) => ({ value: x.c, label: x.ru })), answer: s.c };
+    if (mode === 'hear') return { ...card, options: shuffle([...new Set([s.c, ...s.like.slice(0, 2), ...[...others, ...spare].slice(0, 3).map((x) => x.c)])].slice(0, 4), rnd).map((c) => ({ value: c, glyph: c })), answer: s.c };
+    if (mode === 'find') return { ...card, line: s.line || null, answer: s.c };
+    return card;
+  },
+  signReview(content, s, box, rnd = Math.random) { return this.signCard(content, s, ['look', 'hear', 'draw', 'look'][box % 4], { rnd }); },
+  /** Можно ли прочитать слово по выученным знакам: иначе в повторении спрашиваем на слух, а не по иероглифу. */
+  readable: (w, learned) => (w.match(/\p{Script=Han}/gu) || []).every((c) => learned.has(`s-${c}`)),
   drillCard(content, d, rnd = Math.random) {
     const t_ = content.tp || ((s) => s), NAMES = { 1: t_('1 ровный'), 2: t_('2 вверх'), 3: t_('3 низкий'), 4: t_('4 вниз'), 5: t_('лёгкий') }, card = { ref: d.id, set: d.set, audio: d.audio, py: d.py, w: d.w || null, ru: d.ru || null };
     if (d.set === 'single') return { ...card, why: content.intro?.tones.find((x) => x.t === d.tones[0])?.how, prompt: t_('Какой это тон?'), options: [1, 2, 3, 4].map((t) => { const o = content.drills.get(`t-${d.base}${t}`); return { value: String(t), tones: [t], label: o?.py || mark(d.base + t), note: NAMES[t], audio: o?.audio }; }), answer: String(d.tones[0]) };

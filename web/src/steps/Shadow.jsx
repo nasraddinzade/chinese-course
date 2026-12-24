@@ -1,6 +1,6 @@
 import { tr } from '../i18n.jsx';
 import { useEffect, useState } from 'react';
-import { Bar, Kbd, Phrase, Toggles, useApp, useKeys } from '../ui.jsx';
+import { Bar, Kbd, Phrase, Toggles, useApp, useKeys, mixed } from '../ui.jsx';
 import { Recorder } from '../Recorder.jsx';
 import { play } from '../audio.js';
 
@@ -18,7 +18,7 @@ export default function Shadow({ day, state, save, done }) {
   const result = (r) => { if (r.mic) return setNoMic(true); if (r.error) return; setNoMic(false); setTries((n) => n + 1); if (r.accept) setOk(true); };
   return <section><h2>{tr('Повторяем вслух')}</h2><Bar value={(s.pos + 1) / list.length} label={tr('Фразы')} />
     <div className="row between"><div className="seg" role="group" aria-label={tr('Режим')}><button aria-pressed={!s.blind} onClick={() => upd({ blind: false })}>{tr('С текстом')}</button><button aria-pressed={s.blind} onClick={() => upd({ blind: true })}>{tr('Сначала на слух')}<Kbd>B</Kbd></button></div><Toggles only={['reading', 'colors']} /></div>
-    <div className="shadowline"><p className="soft">{tr('{n} из {all}', { n: s.pos + 1, all: list.length })}. {l.who}</p>{hide ? <><p className="hiddenline">{tr('Послушайте и повторите не глядя')}</p><button onClick={() => setPeek(true)}>{tr('Подсмотреть текст')}</button></> : <><Phrase x={l} size="l" show={{ script: true }} /><p className="soft">{l.ru}</p></>}</div>
+    <div className="shadowline"><p className="soft">{tr('{n} из {all}', { n: s.pos + 1, all: list.length })}. {mixed(l.who)}</p>{hide ? <><p className="hiddenline">{tr('Послушайте и повторите не глядя')}</p><button onClick={() => setPeek(true)}>{tr('Подсмотреть текст')}</button></> : <><Phrase x={l} size="l" show={{ script: true }} /><p className="soft">{mixed(l.ru)}</p></>}</div>
     <div className="row"><button onClick={again} disabled={recording}>{tr('Послушать')}<Kbd>{tr('пробел')}</Kbd></button></div>
     <Recorder audio={l.audio} rate={settings.speed} onResult={result} onState={(x) => setRecording(x !== 'idle')} />
     {noMic && <p>{tr('Можно продолжать и без записи: повторяйте вслух за диктором и сравнивайте на слух.')}</p>}

@@ -21,7 +21,7 @@ export function resetStore({ db, pack, content, dir, tr = () => (s, v) => (v ? s
   function preview(scope, id) {
     const t = target(scope, id); if (!t) return null;
     const items = itemsOf(t), n = (k) => items.filter((i) => i.kind === k).length, days = db.prepare('SELECT * FROM day_progress WHERE pack = ?').all(pack.id).filter((d) => !t.days || t.days.has(d.day_id));
-    const lost = { done: days.filter((d) => d.done).length, started: days.filter((d) => !d.done).length, words: n('word'), points: n('point'), lines: n('line'), drills: n('drill'), session: openOf(t).length > 0, xp: t.days ? 0 : db.prepare('SELECT COALESCE(SUM(points), 0) AS x FROM events').get().x };
+    const lost = { done: days.filter((d) => d.done).length, started: days.filter((d) => !d.done).length, words: n('word'), points: n('point'), lines: n('line'), drills: n('drill'), signs: n('sign'), session: openOf(t).length > 0, xp: t.days ? 0 : db.prepare('SELECT COALESCE(SUM(points), 0) AS x FROM events').get().x };
     return { scope: t.scope, id: t.id, phrase: t.phrase, title: t.title, lost, empty: !Object.values(lost).some(Boolean) };
   }
   function backup() {

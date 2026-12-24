@@ -131,3 +131,15 @@ test('язык: содержимое и сообщения переключаю�
   await call('PUT', '/settings', { lang: 'en' }); assert.equal((await call('POST', '/reset', { scope: 'lesson', id: '1', phrase: 'Lesson 1' })).ok, true);
   for (const lang of ['de', '', 5, '__proto__']) assert.equal((await call('PUT', '/settings', { lang })).lang, 'en');
 });
+
+test('знаки письма: урок стоит в занятии, выученное попадает в повторение один раз и видно экрану', async (t) => {
+  const pack = toyPack(), content = pack.load(), ids = ['s1', 's2', 's3'], signs = new Map(ids.map((id) => [id, { id, c: id }])); pack.load = () => ({ ...content, signs });
+  pack.signLesson = (c, learned, { n }) => ({ batch: [...c.signs.values()].filter((s) => !learned.has(s.id)).slice(0, Math.min(n, 2)), questions: [] }); pack.signReview = (c, s) => ({ mode: 'look', sign: s });
+  const { call } = await open(t, { pack }), s = await call('POST', '/session'), kinds = s.steps.map((x) => x.kind), at = kinds.indexOf('signs'); assert.ok(at > kinds.indexOf('exercises') && at < kinds.indexOf('shadow'));
+  assert.deepEqual((await call('GET', '/signs/next')).batch.map((x) => x.id), ['s1', 's2']); assert.deepEqual((await call('GET', '/state')).signs, { known: [], total: 3 });
+  await call('POST', `/session/${s.id}`, { step: s.steps[at].id, done: true, result: { learned: ['s1', 's2', 'нет'] } }); await call('POST', `/session/${s.id}`, { step: s.steps[at].id, done: true, result: { learned: ['s1', 's2'] } });
+  assert.deepEqual((await call('GET', '/state')).signs.known, ['s1', 's2']); assert.deepEqual((await call('GET', '/signs')).list.map((x) => x.box != null), [true, true, false]);
+  assert.equal((await call('POST', '/signs/learned', { learned: ['s2', 's3'] })).added, 1); assert.equal((await call('POST', '/signs/learned', { learned: 'чепуха' })).added, 0); assert.deepEqual((await call('GET', '/signs/next')).batch, []);
+  assert.equal((await call('GET', '/strokes/x')).code, 404);
+});
+test('пакет без знаков письма: ни шага, ни раздела', async (t) => { const { call } = await open(t), s = await call('GET', '/state'); assert.equal(s.signs, null); assert.ok(!s.plan.steps.some((x) => x.kind === 'signs')); assert.deepEqual((await call('GET', '/signs/next')).batch, []); });

@@ -1,9 +1,10 @@
 import { tr } from '../i18n.jsx';
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { Bar, Kbd, Loading, Msg, Phrase, Speaker, plural, useApp, useKeys, useLoad } from '../ui.jsx';
+import { Bar, Kbd, Loading, Msg, Phrase, Speaker, plural, useApp, useKeys, useLoad, mixed } from '../ui.jsx';
 import { Exercise } from '../Exercise.jsx';
 import { DrillCard } from './Drill.jsx';
+import { SignQuestion } from './Signs.jsx';
 import { play } from '../audio.js';
 
 const ASK = { word: { read: tr('Что это значит?'), hear: tr('Что вы услышали?'), say: tr('Как это по-китайски?') }, line: { hear: tr('О чём фраза?'), say: tr('Скажите это по-китайски') } };
@@ -23,8 +24,9 @@ export default function Review({ state, save, done, inSession }) {
 const DoneButton = ({ done, inSession }) => { useKeys({ Enter: done }); return <button className="main" onClick={done}>{inSession ? tr('Дальше') : tr('На главную')}<Kbd>Enter</Kbd></button>; };
 
 function Card({ c, answer }) {
-  if (c.kind === 'point') return <><p className="soft">{c.point.title}</p><Exercise e={c.question} onDone={answer} /></>;
+  if (c.kind === 'point') return <><p className="soft">{mixed(c.point.title)}</p><Exercise e={c.question} onDone={answer} /></>;
   if (c.kind === 'drill') return <DrillCard c={c.drill} onDone={answer} />;
+  if (c.kind === 'sign') return <SignQuestion q={c.sign} onDone={answer} />;
   return <Flip c={c} answer={answer} />;
 }
 function Flip({ c, answer }) {
@@ -33,8 +35,9 @@ function Flip({ c, answer }) {
   const show = () => { setOpen(true); if (c.mode !== 'hear') say(); };
   useKeys(open ? { Space: say, Digit1: () => answer(false), Digit2: () => answer(true), Enter: () => answer(true) } : { Space: show, Enter: show, ArrowUp: say, KeyP: () => setHint(!hint) });
   return <div className="flash"><p className="prompt">{ASK[c.kind][c.mode]}</p>
-    {!open && c.mode === 'read' && <Phrase x={x} size="xl" plain show={{ script: true, reading: hint, colors: false }} />}{!open && c.mode === 'read' && <p><button className="link" onClick={() => setHint(!hint)}>{hint ? tr('Спрятать чтение') : tr('Подсказать чтение')}</button><Kbd>P</Kbd></p>}{!open && c.mode === 'hear' && <Speaker audio={x.audio} big rate={rate} kbd="↑" label={tr('Послушать ещё раз')} />}{!open && c.mode === 'say' && <p className="big">{x.ru}</p>}
-    {!open ? <button className="main" onClick={show}>{tr('Показать')}<Kbd>{tr('пробел')}</Kbd></button> : <><div className="wordhead"><Phrase x={x} size={c.word ? 'xl' : 'l'} plain show={{ script: true, reading: true }} /><Speaker audio={x.audio} big rate={rate} kbd={tr('пробел')} /></div><p className="mean">{x.ru}</p>
-      {c.word?.example && <div className="ex"><Phrase x={c.word.example} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={c.word.example.audio} /><p className="soft">{c.word.example.ru}</p></div>}
+    {!open && c.mode === 'read' && <Phrase x={x} size="xl" plain show={{ force: true, reading: hint, colors: false }} />}{!open && c.mode === 'read' && <p><button className="link" onClick={() => setHint(!hint)}>{hint ? tr('Спрятать чтение') : tr('Подсказать чтение')}</button><Kbd>P</Kbd></p>}{!open && c.mode === 'hear' && <Speaker audio={x.audio} big rate={rate} kbd="↑" label={tr('Послушать ещё раз')} />}{!open && c.mode === 'say' && <p className="big">{mixed(x.ru)}</p>}
+    {!open ? <button className="main" onClick={show}>{tr('Показать')}<Kbd>{tr('пробел')}</Kbd></button> : <><div className="wordhead"><Phrase x={x} size={c.word ? 'xl' : 'l'} plain show={{ force: !!c.word, reading: true }} /><Speaker audio={x.audio} big rate={rate} kbd={tr('пробел')} /></div><p className="mean">{mixed(x.ru)}</p>
+      {c.word?.example && <div className="ex"><Phrase x={c.word.example} size="s" plain show={{ script: true, reading: true }} /><Speaker audio={c.word.example.audio} /><p className="soft">{mixed(c.word.example.ru)}</p></div>}
+      {c.line?.note && <details className="whybox"><summary>{tr('Почему так?')}</summary><p>{tr('Дословно:')} {mixed(c.line.note.literal)}</p><p>{mixed(c.line.note.note)}</p></details>}
       <div className="row grade"><button onClick={() => answer(false)}>{tr('Не вспомнил')}<Kbd>1</Kbd></button><button className="main" onClick={() => answer(true)}>{tr('Помню')}<Kbd>2</Kbd></button></div></>}</div>;
 }
